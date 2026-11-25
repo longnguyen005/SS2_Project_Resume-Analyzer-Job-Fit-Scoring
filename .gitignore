@@ -1,4 +1,4 @@
-.env
+﻿.env
 .env.production
 backend/.env
 frontend/.env
@@ -13,3 +13,6 @@ frontend/dist/
 .tmp_*
 tmp_active_workflow.json
 *.sqlite
+
+node_modules/
+
