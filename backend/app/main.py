@@ -1,8 +1,8 @@
 """Public API application entrypoint.
 
 This app owns user-facing HTTP APIs, backend-only workflow helpers under
-`/internal/cv`, and stuck-job recovery. Stage work is delegated to n8n and the
-dedicated worker apps.
+`/internal/cv`, stuck-job recovery, and optional in-process execution when
+`PIPELINE_MODE=inline` (defaulting to distributed `n8n` workers when `PIPELINE_MODE=n8n`).
 """
 
 from __future__ import annotations

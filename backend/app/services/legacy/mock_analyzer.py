@@ -1,7 +1,8 @@
-"""Legacy deterministic mock resume analysis for old demos/tests only.
+"""Deterministic content-seeded resume analysis fallback.
 
-The production pipeline does not import this module. Runtime AI analysis must
-go through app.services.resume_analyzer and configured live providers.
+Used only in tests or when `PIPELINE_MODE=inline` is explicitly paired with
+`AI_ALLOW_DETERMINISTIC_FALLBACK=true` and no live AI provider is configured.
+Distributed `n8n` worker routes strictly require live AI providers.
 """
 
 from __future__ import annotations

@@ -46,13 +46,18 @@ export default function UploadPage() {
     }
   }
 
+  function getFileExtension(name = "") {
+    const dotIndex = name.lastIndexOf(".");
+    return dotIndex > 0 ? name.slice(dotIndex + 1).toLowerCase() : "";
+  }
+
   function validateAndSelectFile(candidate) {
     if (!candidate) {
       setFile(null);
       return;
     }
 
-    const extension = (candidate.name || "").split(".").pop()?.toLowerCase() || "";
+    const extension = getFileExtension(candidate.name || "");
     if (!ALLOWED_EXTENSIONS.has(extension)) {
       setFile(null);
       setMessageType("error");
@@ -76,7 +81,7 @@ export default function UploadPage() {
     const selected = event.target.files?.[0] || null;
     validateAndSelectFile(selected);
     if (selected) {
-      const ext = (selected.name || "").split(".").pop()?.toLowerCase() || "";
+      const ext = getFileExtension(selected.name || "");
       if (!ALLOWED_EXTENSIONS.has(ext) || selected.size > MAX_FILE_SIZE_BYTES) {
         event.target.value = "";
       }
