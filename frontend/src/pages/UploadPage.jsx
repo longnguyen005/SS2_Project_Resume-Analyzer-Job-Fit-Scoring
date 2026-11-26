@@ -73,7 +73,14 @@ export default function UploadPage() {
   }
 
   function handleFileChange(event) {
-    validateAndSelectFile(event.target.files?.[0] || null);
+    const selected = event.target.files?.[0] || null;
+    validateAndSelectFile(selected);
+    if (selected) {
+      const ext = (selected.name || "").split(".").pop()?.toLowerCase() || "";
+      if (!ALLOWED_EXTENSIONS.has(ext) || selected.size > MAX_FILE_SIZE_BYTES) {
+        event.target.value = "";
+      }
+    }
   }
 
   function handleDragOver(event) {
@@ -87,6 +94,9 @@ export default function UploadPage() {
   function handleDragLeave(event) {
     event.preventDefault();
     event.stopPropagation();
+    if (event.currentTarget.contains(event.relatedTarget)) {
+      return;
+    }
     setIsDragging(false);
   }
 

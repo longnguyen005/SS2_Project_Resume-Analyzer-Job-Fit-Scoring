@@ -1,3 +1,4 @@
+import { StrictMode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
@@ -152,14 +153,17 @@ describe("Resume Analyzer UX & Security Upgrades", () => {
     );
 
     render(
-      <AuthProvider>
-        <MemoryRouter initialEntries={["/oauth/callback"]}>
-          <Routes>
-            <Route path="/oauth/callback" element={<OAuthCallbackPage />} />
-            <Route path="/" element={<div>Authenticated Home</div>} />
-          </Routes>
-        </MemoryRouter>
-      </AuthProvider>,
+      <StrictMode>
+        <AuthProvider>
+          <MemoryRouter initialEntries={["/oauth/callback"]}>
+            <Routes>
+              <Route path="/oauth/callback" element={<OAuthCallbackPage />} />
+              <Route path="/" element={<div>Authenticated Home</div>} />
+              <Route path="/login" element={<div>Login Fallback</div>} />
+            </Routes>
+          </MemoryRouter>
+        </AuthProvider>
+      </StrictMode>,
     );
 
     expect(await screen.findByText("Authenticated Home")).toBeInTheDocument();

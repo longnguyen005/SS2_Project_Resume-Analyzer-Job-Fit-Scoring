@@ -211,3 +211,67 @@ class PublicApiAndSecurityTests(IsolatedAsyncioTestCase):
         self.assertEqual(save_mock.await_args.kwargs["provider_name"], "deterministic-fallback")
         self.assertGreaterEqual(save_mock.await_args.kwargs["analysis_payload"].overall_score, 60)
 
+    def test_live_provider_configuration_rejects_placeholder_api_keys(self) -> None:
+        from app.services.resume_analyzer import _is_provider_configured
+
+        self.assertFalse(
+            _is_provider_configured(
+                "https://generativelanguage.googleapis.com/v1beta/openai",
+                "replace-with-your-provider-api-key",
+                "gemini-2.5-flash",
+            )
+        )
+        self.assertFalse(
+            _is_provider_configured(
+                "https://generativelanguage.googleapis.com/v1beta/openai",
+                "change-me",
+                "gemini-2.5-flash",
+            )
+        )
+        self.assertTrue(
+            _is_provider_configured(
+                "https://generativelanguage.googleapis.com/v1beta/openai",
+                "AIzaSyRealKeyExample123456",
+                "gemini-2.5-flash",
+            )
+        )
+
+    async def test_run_inline_cv_pipeline_rolls_back_session_before_marking_failed_on_save_error(self) -> None:
+        from app.services.inline_pipeline import run_inline_cv_pipeline
+
+        cv_id = uuid4()
+        db = AsyncMock()
+        claimed_cv = SimpleNamespace(id=cv_id, job_description=None)
+        resume_body = (
+            "Nguyen Thanh Long\nEmail: long@example.com\nPhone: 0901234567\n"
+            "Skills: Python, FastAPI\nExperience: Backend Developer 2025\nEducation: BSc CS"
+        )
+        mark_failed_mock = AsyncMock()
+
+        with (
+            patch(
+                "app.services.inline_pipeline.claim_cv_processing",
+                new=AsyncMock(return_value=(claimed_cv, CLAIM_STATUS_CLAIMED)),
+            ),
+            patch(
+                "app.services.inline_pipeline.extract_cv_text",
+                new=AsyncMock(return_value=(claimed_cv, resume_body)),
+            ),
+            patch(
+                "app.services.inline_pipeline.validate_extracted_cv_text",
+                new=AsyncMock(return_value=(claimed_cv, resume_body)),
+            ),
+            patch("app.services.inline_pipeline.settings.ai_allow_deterministic_fallback", new=True),
+            patch(
+                "app.services.inline_pipeline.save_analysis_result",
+                new=AsyncMock(side_effect=RuntimeError("DB flush error")),
+            ),
+            patch("app.services.inline_pipeline.mark_cv_failed", new=mark_failed_mock),
+        ):
+            result = await run_inline_cv_pipeline(db, cv_id)
+
+        self.assertFalse(result)
+        db.rollback.assert_awaited()
+        mark_failed_mock.assert_awaited_once()
+
+

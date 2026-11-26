@@ -22,6 +22,7 @@ from app.services.cv_state import (
     CLAIM_STATUS_CLAIMED,
     FAILED_STAGE_ANALYZE,
     FAILED_STAGE_COMPLETE,
+    FAILED_STAGE_EXTRACT,
     claim_cv_processing,
     mark_cv_failed,
 )
@@ -48,7 +49,8 @@ async def run_inline_cv_pipeline(db: AsyncSession, cv_upload_id: UUID) -> bool:
         return False
     except Exception as exc:
         logger.exception("event=inline_extract_unexpected_error cv_upload_id=%s", cv_upload_id)
-        await mark_cv_failed(db, cv_upload_id, str(exc), failed_stage="extract")
+        await db.rollback()
+        await mark_cv_failed(db, cv_upload_id, str(exc), failed_stage=FAILED_STAGE_EXTRACT)
         return False
 
     jd_text = (
@@ -56,6 +58,9 @@ async def run_inline_cv_pipeline(db: AsyncSession, cv_upload_id: UUID) -> bool:
         if getattr(validated_cv, "job_description", None) is not None
         else None
     )
+    # Close any open read transaction before external LLM HTTP I/O so pooled DB connections
+    # are never held `idle in transaction` across provider retries/timeouts.
+    await db.commit()
 
     try:
         analysis_result = await analyze_resume_payload(resume_text, jd_text)
@@ -74,10 +79,12 @@ async def run_inline_cv_pipeline(db: AsyncSession, cv_upload_id: UUID) -> bool:
                 payload.overall_score,
             )
         else:
+            await db.rollback()
             await mark_cv_failed(db, cv_upload_id, str(exc), failed_stage=FAILED_STAGE_ANALYZE)
             return False
     except Exception as exc:
         logger.exception("event=inline_analyze_unexpected_error cv_upload_id=%s", cv_upload_id)
+        await db.rollback()
         await mark_cv_failed(db, cv_upload_id, str(exc), failed_stage=FAILED_STAGE_ANALYZE)
         return False
 
@@ -89,8 +96,9 @@ async def run_inline_cv_pipeline(db: AsyncSession, cv_upload_id: UUID) -> bool:
             provider_name=provider_name,
             processing_time_seconds=elapsed,
         )
-    except Exception as exc:
+    except Exception:
         logger.exception("event=inline_complete_unexpected_error cv_upload_id=%s", cv_upload_id)
+        await db.rollback()
         await mark_cv_failed(
             db,
             cv_upload_id,

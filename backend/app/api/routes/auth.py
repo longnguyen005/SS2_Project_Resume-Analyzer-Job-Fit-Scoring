@@ -62,7 +62,9 @@ async def read_current_user(current_user: User = Depends(get_current_user)) -> A
 async def oauth_login(provider: str, request: Request) -> RedirectResponse:
     client = get_oauth_client(provider)
     if client is None:
-        return RedirectResponse(_build_frontend_redirect(error=f"{provider.title()} login is not configured."))
+        return RedirectResponse(
+            _build_frontend_redirect(use_fragment=True, error=f"{provider.title()} login is not configured.")
+        )
 
     redirect_uri = f"{settings.backend_public_url}{settings.api_v1_prefix}/auth/oauth/{provider}/callback"
     return await client.authorize_redirect(request, redirect_uri)
@@ -76,7 +78,9 @@ async def oauth_callback(
 ) -> RedirectResponse:
     client = get_oauth_client(provider)
     if client is None:
-        return RedirectResponse(_build_frontend_redirect(error=f"{provider.title()} login is not configured."))
+        return RedirectResponse(
+            _build_frontend_redirect(use_fragment=True, error=f"{provider.title()} login is not configured.")
+        )
 
     try:
         token = await client.authorize_access_token(request)
@@ -84,11 +88,13 @@ async def oauth_callback(
         user = await _get_or_create_oauth_user(db, profile)
         access_token = create_access_token(str(user.id))
     except OAuthError as exc:
-        return RedirectResponse(_build_frontend_redirect(error=str(exc)))
+        return RedirectResponse(_build_frontend_redirect(use_fragment=True, error=str(exc)))
     except HTTPException as exc:
-        return RedirectResponse(_build_frontend_redirect(error=str(exc.detail)))
+        return RedirectResponse(_build_frontend_redirect(use_fragment=True, error=str(exc.detail)))
     except Exception:
-        return RedirectResponse(_build_frontend_redirect(error="Social login failed. Please try again."))
+        return RedirectResponse(
+            _build_frontend_redirect(use_fragment=True, error="Social login failed. Please try again.")
+        )
 
     return RedirectResponse(
         _build_frontend_redirect(

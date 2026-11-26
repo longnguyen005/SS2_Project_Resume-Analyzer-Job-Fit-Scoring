@@ -227,8 +227,17 @@ def _get_fallback_live_ai_provider(primary_provider: LiveAIProvider | None) -> L
     return fallback_provider
 
 
+_PLACEHOLDER_KEY_PREFIXES = ("replace-with-", "your-", "change-me", "<your", "todo")
+
+
 def _is_provider_configured(base_url: str, api_key: str, model: str) -> bool:
-    return bool(base_url and str(api_key).strip() and model.strip())
+    cleaned_key = str(api_key or "").strip()
+    if not (base_url and cleaned_key and model.strip()):
+        return False
+    lowered = cleaned_key.lower()
+    if lowered.startswith(_PLACEHOLDER_KEY_PREFIXES):
+        return False
+    return True
 
 
 def _build_user_prompt(resume_text: str, job_description_text: str | None) -> str:

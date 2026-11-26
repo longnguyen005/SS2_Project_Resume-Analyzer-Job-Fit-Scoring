@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 
@@ -7,8 +7,14 @@ export default function OAuthCallbackPage() {
   const location = useLocation();
   const [searchParams] = useSearchParams();
   const { login, refreshCurrentUser } = useAuth();
+  const handledRef = useRef(false);
 
   useEffect(() => {
+    if (handledRef.current) {
+      return;
+    }
+    handledRef.current = true;
+
     async function completeOAuth() {
       const rawHash = location.hash || window.location.hash || "";
       const hashParams = new URLSearchParams(rawHash.replace(/^#/, ""));
