@@ -1,16 +1,23 @@
 import { useEffect } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 
 export default function OAuthCallbackPage() {
   const navigate = useNavigate();
+  const location = useLocation();
   const [searchParams] = useSearchParams();
   const { login, refreshCurrentUser } = useAuth();
 
   useEffect(() => {
     async function completeOAuth() {
-      const accessToken = searchParams.get("access_token");
-      const error = searchParams.get("error");
+      const rawHash = location.hash || window.location.hash || "";
+      const hashParams = new URLSearchParams(rawHash.replace(/^#/, ""));
+      const accessToken = hashParams.get("access_token") || searchParams.get("access_token");
+      const error = hashParams.get("error") || searchParams.get("error");
+
+      if (window.location.hash || window.location.search) {
+        window.history.replaceState({}, document.title, window.location.pathname);
+      }
 
       if (error) {
         navigate("/login", {
@@ -47,7 +54,7 @@ export default function OAuthCallbackPage() {
     }
 
     completeOAuth();
-  }, [login, navigate, refreshCurrentUser, searchParams]);
+  }, [location.hash, login, navigate, refreshCurrentUser, searchParams]);
 
   return (
     <div className="processing-page">

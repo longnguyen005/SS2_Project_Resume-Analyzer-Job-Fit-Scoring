@@ -8,4 +8,9 @@ export default defineConfig({
     port: 5173,
     allowedHosts: ["resumeai.id.vn", "api.resumeai.id.vn", "n8n.resumeai.id.vn"],
   },
+  test: {
+    environment: "jsdom",
+    globals: true,
+    setupFiles: "./src/test/setup.js",
+  },
 });

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import AuthFrame from "../components/AuthFrame/AuthFrame";
 import AuthInput from "../components/AuthInput/AuthInput";
 import LoadingSpinner from "../components/LoadingSpinner";
@@ -84,6 +84,9 @@ export default function LoginPage() {
           "Sign in"
         )}
       </button>
+      <Link className="nav-button secondary full" to="/result?demo=sample">
+        Explore Interactive Sample Report
+      </Link>
       {message ? <p className={`form-message ${messageType}`}>{message}</p> : null}
     </form>
   );

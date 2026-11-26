@@ -6,6 +6,9 @@ import { useAuth } from "../context/AuthContext";
 import { apiRequest } from "../lib/api";
 import { Upload, Check, Shield, Sparkles } from "lucide-react";
 
+const MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024;
+const ALLOWED_EXTENSIONS = new Set(["pdf", "docx"]);
+
 const uploadHighlights = [
   { icon: Check, title: "Instant Analysis", description: "Get results in seconds" },
   { icon: Shield, title: "Secure & Private", description: "Your data is protected" },
@@ -22,6 +25,7 @@ const tips = [
 export default function UploadPage() {
   const { logout } = useAuth();
   const [file, setFile] = useState(null);
+  const [isDragging, setIsDragging] = useState(false);
   const [jobDescriptions, setJobDescriptions] = useState([]);
   const [selectedJobDescriptionId, setSelectedJobDescriptionId] = useState("");
   const [message, setMessage] = useState("");
@@ -42,10 +46,55 @@ export default function UploadPage() {
     }
   }
 
-  function handleFileChange(event) {
-    const nextFile = event.target.files?.[0] || null;
-    setFile(nextFile);
+  function validateAndSelectFile(candidate) {
+    if (!candidate) {
+      setFile(null);
+      return;
+    }
+
+    const extension = (candidate.name || "").split(".").pop()?.toLowerCase() || "";
+    if (!ALLOWED_EXTENSIONS.has(extension)) {
+      setFile(null);
+      setMessageType("error");
+      setMessage("Only PDF and DOCX files are supported.");
+      return;
+    }
+
+    if (candidate.size > MAX_FILE_SIZE_BYTES) {
+      setFile(null);
+      setMessageType("error");
+      setMessage("File size exceeds the 10MB limit.");
+      return;
+    }
+
+    setFile(candidate);
     setMessage("");
+    setMessageType("");
+  }
+
+  function handleFileChange(event) {
+    validateAndSelectFile(event.target.files?.[0] || null);
+  }
+
+  function handleDragOver(event) {
+    event.preventDefault();
+    event.stopPropagation();
+    if (!isDragging) {
+      setIsDragging(true);
+    }
+  }
+
+  function handleDragLeave(event) {
+    event.preventDefault();
+    event.stopPropagation();
+    setIsDragging(false);
+  }
+
+  function handleDrop(event) {
+    event.preventDefault();
+    event.stopPropagation();
+    setIsDragging(false);
+    validateAndSelectFile(event.dataTransfer?.files?.[0] || null);
   }
 
   async function handleStartAnalysis() {
@@ -95,11 +144,6 @@ export default function UploadPage() {
     setMessage(error.message || fallbackMessage);
   }
 
-  function handleLogout() {
-    logout();
-    navigate("/", { replace: true });
-  }
-
   return (
     <div className="site-page">
       <TopNav
@@ -117,7 +161,13 @@ export default function UploadPage() {
           </div>
 
           <section className="upload-card">
-            <label className="dropzone">
+            <label
+              className={`dropzone${isDragging ? " dragging" : ""}`}
+              onDragEnter={handleDragOver}
+              onDragOver={handleDragOver}
+              onDragLeave={handleDragLeave}
+              onDrop={handleDrop}
+            >
               <input type="file" accept=".pdf,.docx" onChange={handleFileChange} />
               <span className="dropzone-icon">
                 <Upload size={18} strokeWidth={2.2} />
@@ -131,7 +181,10 @@ export default function UploadPage() {
 
             <label className="auth-field">
               <span>Link to Job Description (optional)</span>
-              <select value={selectedJobDescriptionId} onChange={(event) => setSelectedJobDescriptionId(event.target.value)}>
+              <select
+                value={selectedJobDescriptionId}
+                onChange={(event) => setSelectedJobDescriptionId(event.target.value)}
+              >
                 <option value="">No linked job description</option>
                 {jobDescriptions.map((item) => (
                   <option key={item.id} value={item.id}>

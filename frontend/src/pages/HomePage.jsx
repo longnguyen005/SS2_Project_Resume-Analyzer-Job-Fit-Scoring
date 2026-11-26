@@ -25,6 +25,7 @@ export default function HomePage() {
         { label: "Upload", to: "/upload", variant: "primary" },
       ]
     : [
+        { label: "Sample Report", to: "/result?demo=sample", variant: "ghost" },
         { label: "Login", to: "/login", variant: "ghost" },
         { label: "Sign Up", to: "/register", variant: "primary" },
       ];
@@ -54,7 +55,7 @@ export default function HomePage() {
                 <Link className="nav-button primary large" to={isAuthenticated ? "/upload" : "/login"}>
                   {isAuthenticated ? "Upload Resume" : "Login to Start"}
                 </Link>
-                <Link className="nav-button secondary large1" to={isAuthenticated ? "/job-descriptions" : "/result"}>
+                <Link className="nav-button secondary large" to={isAuthenticated ? "/job-descriptions" : "/result?demo=sample"}>
                   {isAuthenticated ? "Manage Job Descriptions" : "See Example Report"}
                 </Link>
               </div>

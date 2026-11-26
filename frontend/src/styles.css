@@ -917,7 +917,81 @@ textarea {
 .pie-circle {
   width: 150px;
   height: 150px;
+  border-radius: 50%;
   background: conic-gradient(var(--green) 0 234deg, var(--blue) 234deg 324deg, var(--orange) 324deg 360deg);
+}
+
+.dropzone.dragging {
+  border-color: var(--blue);
+  background: rgba(37, 99, 235, 0.06);
+  transform: translateY(-2px);
+}
+
+.sample-showcase-banner {
+  padding: 1.35rem 1.5rem;
+  margin-bottom: 1.5rem;
+  border-radius: 18px;
+  border: 1px solid rgba(37, 99, 235, 0.22);
+  background: linear-gradient(135deg, rgba(37, 99, 235, 0.06) 0%, rgba(124, 58, 237, 0.05) 100%);
+}
+
+.sample-showcase-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+
+.sample-showcase-header h2 {
+  margin: 0.45rem 0 0.25rem;
+  font-size: 1.25rem;
+}
+
+.sample-showcase-header p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+
+.sample-role-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+  margin-top: 1rem;
+}
+
+.sample-role-pill {
+  border: 1px solid var(--line);
+  background: #ffffff;
+  color: var(--ink);
+  border-radius: 999px;
+  padding: 0.5rem 0.95rem;
+  font: inherit;
+  font-size: 0.86rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color 150ms ease, background 150ms ease, color 150ms ease;
+}
+
+.sample-role-pill:hover {
+  border-color: var(--blue);
+}
+
+.sample-role-pill.active {
+  background: var(--blue);
+  border-color: var(--blue);
+  color: #ffffff;
+}
+
+.suggestion-guide {
+  margin: 0.6rem 0 0.75rem;
+  padding: 0.65rem 0.85rem;
+  border-radius: 10px;
+  background: rgba(15, 23, 42, 0.04);
+  border-left: 3px solid var(--blue);
+  font-size: 0.86rem;
+  color: var(--ink);
 }
 
 .legend-list {

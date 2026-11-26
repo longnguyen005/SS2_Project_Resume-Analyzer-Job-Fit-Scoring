@@ -6,32 +6,57 @@ import SuggestionCard from "../components/SuggestionCard/SuggestionCard";
 import TopNav from "../components/TopNav/TopNav";
 import { useAuth } from "../context/AuthContext";
 import { apiRequest } from "../lib/api";
-import { formatAnalysisProviderLabel, formatCvDateTime, normalizeResultData } from "../lib/cvReadModels";
+import {
+  buildContentQualityGradient,
+  formatAnalysisProviderLabel,
+  formatCvDateTime,
+  normalizeResultData,
+} from "../lib/cvReadModels";
 import { CV_STATUSES, isPendingCvStatus, isProcessingCvStatus } from "../lib/cvStatusModel";
+import { sampleReports } from "../lib/mockData";
 
 export default function ResultPageConnected() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const { logout } = useAuth();
+  const { isAuthenticated, logout } = useAuth();
   const [result, setResult] = useState(null);
   const [resultStatus, setResultStatus] = useState(CV_STATUSES.COMPLETED);
   const [message, setMessage] = useState("");
   const [isLoading, setIsLoading] = useState(true);
+  const [sampleRoleId, setSampleRoleId] = useState(sampleReports[0].id);
+
   const cvId = searchParams.get("cvId");
+  const isSampleMode = searchParams.get("demo") === "sample";
+
+  const activeSample = useMemo(
+    () => sampleReports.find((item) => item.id === sampleRoleId) || sampleReports[0],
+    [sampleRoleId],
+  );
 
   useEffect(() => {
+    if (isSampleMode) {
+      setIsLoading(false);
+      setMessage("");
+      setResultStatus(CV_STATUSES.COMPLETED);
+      setResult(normalizeResultData(activeSample.data));
+      return;
+    }
+
     if (!cvId) {
       setIsLoading(false);
       setResult(null);
       setResultStatus(CV_STATUSES.PENDING);
-      setMessage("No CV result was selected. Please upload a resume first.");
+      setMessage("No CV result was selected. Upload a resume or explore the interactive sample report.");
       return;
     }
 
     loadResult();
-  }, [cvId]);
+  }, [cvId, isSampleMode, activeSample]);
 
   async function loadResult() {
+    if (!cvId) {
+      return;
+    }
     setIsLoading(true);
     setMessage("");
 
@@ -49,7 +74,10 @@ export default function ResultPageConnected() {
       if (error.status === 409) {
         setResult(null);
         setResultStatus(CV_STATUSES.PROCESSING);
-        setMessage(error.message || "The analysis is not completed yet. Please return to the processing page and wait a little longer.");
+        setMessage(
+          error.message ||
+            "The analysis is not completed yet. Please return to the processing page and wait a little longer.",
+        );
       } else {
         setResult(null);
         setResultStatus(CV_STATUSES.FAILED);
@@ -60,13 +88,6 @@ export default function ResultPageConnected() {
     }
   }
 
-  const resultSearch = useMemo(() => {
-    if (!cvId) {
-      return "";
-    }
-    return createSearchParams({ cvId }).toString();
-  }, [cvId]);
-
   const processingSearch = useMemo(() => {
     if (!cvId) {
       return "";
@@ -74,7 +95,8 @@ export default function ResultPageConnected() {
     return createSearchParams({ cvId }).toString();
   }, [cvId]);
 
-  const canReturnToProcessing = Boolean(cvId) && (isPendingCvStatus(resultStatus) || isProcessingCvStatus(resultStatus));
+  const canReturnToProcessing =
+    Boolean(cvId) && (isPendingCvStatus(resultStatus) || isProcessingCvStatus(resultStatus));
 
   const ringStyle = useMemo(() => {
     const score = result?.overall_score ?? 0;
@@ -84,21 +106,59 @@ export default function ResultPageConnected() {
     };
   }, [result]);
 
+  const pieStyle = useMemo(
+    () => ({
+      background: buildContentQualityGradient(result?.content_quality),
+    }),
+    [result],
+  );
+
   if (isLoading) {
     return <LoadingSpinner fullScreen label="Loading CV result..." />;
   }
 
+  const topActions = isAuthenticated
+    ? [
+        { label: "View History", to: "/history", variant: "ghost" },
+        { label: "Upload New CV", to: "/upload", variant: "primary" },
+      ]
+    : [
+        { label: "Back to Home", to: "/", variant: "ghost" },
+        { label: "Sign In to Upload", to: "/login", variant: "primary" },
+      ];
+
   return (
     <div className="site-page">
-      <TopNav
-        actions={[
-          { label: "View History", to: "/history", variant: "ghost" },
-          { label: "Upload New CV", to: "/upload", variant: "primary" },
-        ]}
-        compact
-      />
+      <TopNav actions={topActions} compact />
       <main className="section-spacer">
         <div className="shell report-shell">
+          {isSampleMode ? (
+            <section className="sample-showcase-banner" aria-label="Interactive Sample Showcase">
+              <div className="sample-showcase-header">
+                <div>
+                  <span className="section-badge">Interactive Sample Showcase</span>
+                  <h2>Compare Job-Fit Scoring Across Candidate Profiles</h2>
+                  <p>Target JD: {activeSample.targetJd}</p>
+                </div>
+                <Link className="nav-button primary" to={isAuthenticated ? "/upload" : "/login"}>
+                  {isAuthenticated ? "Analyze My Resume" : "Sign In to Analyze Yours"}
+                </Link>
+              </div>
+              <div className="sample-role-pills" role="group" aria-label="Sample candidate profiles">
+                {sampleReports.map((preset) => (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    aria-pressed={preset.id === sampleRoleId}
+                    className={`sample-role-pill${preset.id === sampleRoleId ? " active" : ""}`}
+                    onClick={() => setSampleRoleId(preset.id)}
+                  >
+                    {preset.roleLabel}
+                  </button>
+                ))}
+              </div>
+            </section>
+          ) : null}
 
           {message ? (
             <section className="report-section">
@@ -110,9 +170,15 @@ export default function ResultPageConnected() {
                       Back to Processing
                     </Link>
                   ) : null}
-                  <button type="button" className="nav-button secondary" onClick={loadResult}>
-                    Retry Loading Result
-                  </button>
+                  {cvId ? (
+                    <button type="button" className="nav-button secondary" onClick={loadResult}>
+                      Retry Loading Result
+                    </button>
+                  ) : (
+                    <Link className="nav-button secondary" to="/result?demo=sample">
+                      View Sample Report
+                    </Link>
+                  )}
                   <Link className={canReturnToProcessing ? "nav-button outline" : "nav-button primary"} to="/upload">
                     Upload Another Resume
                   </Link>
@@ -128,7 +194,9 @@ export default function ResultPageConnected() {
                 <p>
                   {result.filename} - {formatCvDateTime(result.analyzed_at)}
                 </p>
-                {result.analysis_provider ? <p>Analysis source: {formatAnalysisProviderLabel(result.analysis_provider)}</p> : null}
+                {result.analysis_provider ? (
+                  <p>Analysis source: {formatAnalysisProviderLabel(result.analysis_provider)}</p>
+                ) : null}
               </div>
 
               <section className="overview-panel">
@@ -177,7 +245,7 @@ export default function ResultPageConnected() {
                   <h3>Content Quality</h3>
                   <p>Distribution of resume content quality</p>
                   <div className="pie-visual">
-                    <div className="pie-circle" />
+                    <div className="pie-circle" style={pieStyle} />
                   </div>
                   <div className="legend-list">
                     {result.content_quality.map((item) => (
@@ -228,12 +296,14 @@ export default function ResultPageConnected() {
                 <h2>Ready to optimize your resume?</h2>
                 <p>Apply these suggestions and upload another version to compare your progress.</p>
                 <div className="hero-actions center-actions">
-                  <Link className="nav-button secondary large" to="/upload">
-                    Upload New Version
+                  <Link className="nav-button secondary large" to={isAuthenticated ? "/upload" : "/login"}>
+                    {isAuthenticated ? "Upload New Version" : "Sign In to Upload"}
                   </Link>
-                  <Link className="nav-button outline large" to="/history">
-                    View History
-                  </Link>
+                  {isAuthenticated ? (
+                    <Link className="nav-button outline large" to="/history">
+                      View History
+                    </Link>
+                  ) : null}
                 </div>
               </section>
             </>
