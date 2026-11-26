@@ -8,7 +8,7 @@ import { apiRequest } from "../lib/api";
 
 export default function RegisterPage() {
   const navigate = useNavigate();
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, isBrowserDemo } = useAuth();
   const [form, setForm] = useState({
     full_name: "",
     email: "",
@@ -19,10 +19,10 @@ export default function RegisterPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
-    if (isAuthenticated) {
+    if (isAuthenticated && !isBrowserDemo) {
       navigate("/", { replace: true });
     }
-  }, [isAuthenticated, navigate]);
+  }, [isAuthenticated, isBrowserDemo, navigate]);
 
   function updateField(field, value) {
     setForm((current) => ({ ...current, [field]: value }));

@@ -68,7 +68,8 @@ CANONICAL_KEYWORDS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("Cypress", ("cypress",)),
     ("TDD", ("tdd", "test-driven development", "test driven development")),
     ("Agile", ("agile", "scrum")),
-    ("OpenAI", ("openai", "llm", "large language models")),
+    ("OpenAI", ("openai",)),
+    ("LLM", ("llm", "llms", "large language model", "large language models")),
     ("OCR", ("ocr", "tesseract")),
 )
 
@@ -122,6 +123,39 @@ _FALLBACK_STOPWORDS = frozenset(
         "responsibilities",
         "preferred",
         "qualifications",
+        "seeking",
+        "skilled",
+        "built",
+        "remote",
+        "hybrid",
+        "location",
+        "about",
+        "company",
+        "candidate",
+        "bachelor",
+        "master",
+        "computer",
+        "science",
+        "university",
+        "english",
+        "bonus",
+        "minimum",
+        "join",
+        "apply",
+        "working",
+        "collaborate",
+        "design",
+        "develop",
+        "maintain",
+        "ensure",
+        "deliver",
+        "optimize",
+        "scale",
+        "support",
+        "manage",
+        "lead",
+        "partner",
+        "drive",
     }
 )
 
@@ -215,7 +249,7 @@ def extract_keyword_alignment(
             seen_targets.add(canonical.lower())
             candidates.append((canonical, aliases))
 
-    if len(candidates) < 3:
+    if len(candidates) < 12:
         for token_match in re.finditer(r"\b[A-Z][A-Za-z0-9+#./-]{2,20}\b", clean_jd):
             token = token_match.group(0).rstrip(".,;:")
             lowered = token.lower()
@@ -225,7 +259,7 @@ def extract_keyword_alignment(
             if canonical and canonical.lower() not in seen_targets:
                 seen_targets.add(canonical.lower())
                 candidates.append((canonical, aliases))
-            if len(candidates) >= 12:
+            if len(candidates) >= 16:
                 break
 
     capped_candidates = candidates[:20]

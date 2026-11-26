@@ -259,6 +259,7 @@ def _build_user_prompt(resume_text: str, job_description_text: str | None) -> st
         "- If job_description_text is empty, evaluate against a reasonable general standard for the most likely role this resume targets.\n"
         "- If the document does not look like a resume or CV, or if the document is unclear, explain that clearly in the summary and score conservatively.\n"
         "- Compute the final overall score from the weighted breakdown exactly as instructed in the system prompt.\n"
+        "- When job_description_text is provided, you may also include optional root string arrays \"matched_keywords\" and \"missing_keywords\" listing target JD terms present in or absent from resume_text.\n"
         "- Keep feedback practical, concise, evidence-based, and recruiter-relevant.\n"
         "- Return exactly one JSON object with no markdown or extra text.\n\n"
         "Return JSON using this exact shape and naming:\n"

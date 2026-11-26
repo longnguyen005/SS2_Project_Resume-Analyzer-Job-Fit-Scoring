@@ -1507,6 +1507,10 @@ textarea {
   gap: 1rem;
 }
 
+.ats-inspector-body.is-collapsed {
+  display: none;
+}
+
 .ats-checks-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1711,6 +1715,12 @@ textarea {
   font-size: 0.84rem;
 }
 
+.cat-delta.neutral {
+  color: var(--text-soft);
+  font-weight: 600;
+  font-size: 0.84rem;
+}
+
 @media (max-width: 880px) {
   .keyword-columns,
   .ats-checks-grid,
@@ -1756,9 +1766,23 @@ textarea {
   .overview-panel,
   .keyword-matrix-card,
   .chart-card,
-  .feedback-card,
-  .ats-inspector-card {
+  .feedback-card {
     box-shadow: none !important;
     break-inside: avoid;
+  }
+
+  .ats-inspector-card {
+    box-shadow: none !important;
+  }
+
+  .ats-inspector-body.is-collapsed {
+    display: grid !important;
+  }
+
+  .ats-raw-preview {
+    max-height: none !important;
+    overflow: visible !important;
+    background: #f8fafc !important;
+    color: #0f1728 !important;
   }
 }

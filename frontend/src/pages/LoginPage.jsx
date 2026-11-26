@@ -9,7 +9,7 @@ import { apiRequest } from "../lib/api";
 export default function LoginPage() {
   const location = useLocation();
   const navigate = useNavigate();
-  const { isAuthenticated, login, loginDemo } = useAuth();
+  const { isAuthenticated, isBrowserDemo, login, loginDemo } = useAuth();
   const isDemoRedirectingRef = useRef(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -19,10 +19,10 @@ export default function LoginPage() {
   const [isStartingDemo, setIsStartingDemo] = useState(false);
 
   useEffect(() => {
-    if (isAuthenticated && !isDemoRedirectingRef.current) {
+    if (isAuthenticated && !isBrowserDemo && !isDemoRedirectingRef.current) {
       navigate("/", { replace: true });
     }
-  }, [isAuthenticated, navigate]);
+  }, [isAuthenticated, isBrowserDemo, navigate]);
 
   useEffect(() => {
     const flash = location.state?.flash;

@@ -39,6 +39,9 @@ def _enforce_demo_rate_limit(request: Request) -> None:
     bucket = _demo_rate_limit_buckets[client_host]
     while bucket and (now - bucket[0]) > _DEMO_RATE_LIMIT_WINDOW_SECONDS:
         bucket.popleft()
+    if not bucket:
+        _demo_rate_limit_buckets.pop(client_host, None)
+        bucket = _demo_rate_limit_buckets[client_host]
     if len(bucket) >= _DEMO_RATE_LIMIT_MAX_REQUESTS:
         raise HTTPException(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,

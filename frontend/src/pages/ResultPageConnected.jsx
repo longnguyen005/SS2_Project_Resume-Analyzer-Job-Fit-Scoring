@@ -69,6 +69,9 @@ export default function ResultPageConnected() {
       .then((items) => {
         if (!cancelled && Array.isArray(items)) {
           setJobDescriptions(items);
+          setSelectedRescoreJdId((current) =>
+            current && !items.some((jd) => jd.id === current) ? "" : current,
+          );
         }
       })
       .catch(() => {
@@ -476,37 +479,35 @@ export default function ResultPageConnected() {
                     </span>
                   </button>
 
-                  {isAtsOpen ? (
-                    <div className="ats-inspector-body">
-                      {result.ats_checks.length > 0 ? (
-                        <div className="ats-checks-grid">
-                          {result.ats_checks.map((check) => (
-                            <article key={check.label} className={`ats-check-item ${check.status}`}>
-                              <div className="ats-check-head">
-                                {check.status === "pass" ? (
-                                  <CheckCircle2 size={17} strokeWidth={2.2} />
-                                ) : (
-                                  <AlertTriangle size={17} strokeWidth={2.2} />
-                                )}
-                                <strong>{check.label}</strong>
-                                <span className={`ats-status-tag ${check.status}`}>
-                                  {check.status === "pass" ? "Pass" : "Needs Attention"}
-                                </span>
-                              </div>
-                              <p>{check.detail}</p>
-                            </article>
-                          ))}
-                        </div>
-                      ) : null}
+                  <div className={`ats-inspector-body${isAtsOpen ? "" : " is-collapsed"}`}>
+                    {result.ats_checks.length > 0 ? (
+                      <div className="ats-checks-grid">
+                        {result.ats_checks.map((check) => (
+                          <article key={check.label} className={`ats-check-item ${check.status}`}>
+                            <div className="ats-check-head">
+                              {check.status === "pass" ? (
+                                <CheckCircle2 size={17} strokeWidth={2.2} />
+                              ) : (
+                                <AlertTriangle size={17} strokeWidth={2.2} />
+                              )}
+                              <strong>{check.label}</strong>
+                              <span className={`ats-status-tag ${check.status}`}>
+                                {check.status === "pass" ? "Pass" : "Needs Attention"}
+                              </span>
+                            </div>
+                            <p>{check.detail}</p>
+                          </article>
+                        ))}
+                      </div>
+                    ) : null}
 
-                      {result.extracted_text_preview ? (
-                        <div className="ats-raw-wrap">
-                          <strong>Extracted Plain Text Preview</strong>
-                          <pre className="ats-raw-preview">{result.extracted_text_preview}</pre>
-                        </div>
-                      ) : null}
-                    </div>
-                  ) : null}
+                    {result.extracted_text_preview ? (
+                      <div className="ats-raw-wrap">
+                        <strong>Extracted Plain Text Preview</strong>
+                        <pre className="ats-raw-preview">{result.extracted_text_preview}</pre>
+                      </div>
+                    ) : null}
+                  </div>
                 </section>
               ) : null}
 

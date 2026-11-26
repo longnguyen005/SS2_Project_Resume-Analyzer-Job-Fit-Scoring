@@ -71,6 +71,12 @@ export default function HistoryPage() {
   const latestCompletedUpload = completedUploads[0] || null;
 
   useEffect(() => {
+    if (completedUploads.length < 2 && selectedCompareIds.length > 0) {
+      setSelectedCompareIds([]);
+    }
+  }, [completedUploads.length, selectedCompareIds.length]);
+
+  useEffect(() => {
     if (selectedCompareIds.length !== 2) {
       setComparisonModel(null);
       return;
@@ -323,7 +329,15 @@ export default function HistoryPage() {
                     <strong>
                       {cat.baselineScore ?? "-"} → {cat.revisedScore}
                     </strong>
-                    <span className={`cat-delta ${cat.delta !== null && cat.delta >= 0 ? "up" : "down"}`}>
+                    <span
+                      className={`cat-delta ${
+                        cat.delta === null || cat.delta === 0
+                          ? "neutral"
+                          : cat.delta > 0
+                            ? "up"
+                            : "down"
+                      }`}
+                    >
                       {cat.deltaLabel}
                     </span>
                   </div>

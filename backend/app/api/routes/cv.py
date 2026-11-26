@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import logging
 from uuid import UUID
 
@@ -226,7 +227,7 @@ async def delete_cv_upload(
     storage_path = getattr(cv_upload, "storage_path", None)
     await db.delete(cv_upload)
     await db.commit()
-    delete_stored_upload(storage_path)
+    await asyncio.to_thread(delete_stored_upload, storage_path)
 
     return APIResponse(
         message="CV deleted successfully.",

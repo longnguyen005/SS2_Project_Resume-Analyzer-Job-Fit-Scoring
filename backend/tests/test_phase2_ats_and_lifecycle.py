@@ -67,6 +67,24 @@ class Phase2AtsAndLifecycleTests(IsolatedAsyncioTestCase):
         self.assertIn("Python", alignment.matched_keywords)
         self.assertIn("FastAPI", alignment.matched_keywords)
 
+    def test_llm_keyword_does_not_false_match_openai_and_extracts_capitalized_domain_tools(self) -> None:
+        from app.services.keyword_matcher import extract_keyword_alignment
+        from app.services.resume_analyzer import _build_user_prompt
+
+        resume_text = "Built LLM evaluation pipelines using Python, SQL, and AWS."
+        jd_text = "Hiring Engineer skilled in Python, SQL, AWS, LLM, OpenAI, Snowflake, and Datadog."
+        alignment = extract_keyword_alignment(resume_text=resume_text, job_description_text=jd_text)
+
+        self.assertIn("LLM", alignment.matched_keywords)
+        self.assertNotIn("OpenAI", alignment.matched_keywords)
+        self.assertIn("OpenAI", alignment.missing_keywords)
+        self.assertIn("Snowflake", alignment.missing_keywords)
+        self.assertIn("Datadog", alignment.missing_keywords)
+
+        prompt = _build_user_prompt(resume_text, jd_text)
+        self.assertIn("matched_keywords", prompt)
+        self.assertIn("missing_keywords", prompt)
+
     def test_evaluate_ats_checks_detects_contact_sections_metrics_and_readability(self) -> None:
         from app.services.keyword_matcher import evaluate_ats_checks
 

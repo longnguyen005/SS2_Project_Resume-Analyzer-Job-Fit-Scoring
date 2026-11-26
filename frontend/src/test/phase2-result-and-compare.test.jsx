@@ -42,8 +42,12 @@ describe("Phase 2 Result Report, History 2-Version Comparison & Profile Polish",
     expect(screen.getByText("TypeScript")).toBeInTheDocument();
     expect(screen.getByText("Docker")).toBeInTheDocument();
 
+    // ATS Inspector body stays mounted in DOM (collapsed on screen, expanded on print)
+    expect(document.querySelector(".ats-inspector-body.is-collapsed")).not.toBeNull();
+
     // Toggle ATS Inspector
     fireEvent.click(screen.getByRole("button", { name: /What the ATS Sees/i }));
+    expect(document.querySelector(".ats-inspector-body.is-collapsed")).toBeNull();
     expect(await screen.findByText(/Contact Information/i)).toBeInTheDocument();
     expect(screen.getByText(/Standard Section Headings/i)).toBeInTheDocument();
     expect(screen.getByText(/BrightPath Digital/i)).toBeInTheDocument();
@@ -58,10 +62,11 @@ describe("Phase 2 Result Report, History 2-Version Comparison & Profile Polish",
     fireEvent.click(screen.getByRole("button", { name: /Re-score Resume/i }));
     expect(await screen.findByText("Reanalyzing CV Screen")).toBeInTheDocument();
 
-    // Verify @media print color preservation in styles.css (Review Focus #5)
+    // Verify @media print color preservation and unclipped raw preview in styles.css
     const css = fs.readFileSync(path.resolve(process.cwd(), "src", "styles.css"), "utf8");
     expect(css).toContain("@media print");
     expect(css).toContain("print-color-adjust: exact");
+    expect(css).toContain("max-height: none !important");
   });
 
   it("compares CV v1 (71) vs CV v2 (89) with +18 delta, handles null jd_match_rate as N/A, and supports search & delete on HistoryPage", async () => {

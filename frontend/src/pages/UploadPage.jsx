@@ -146,6 +146,10 @@ export default function UploadPage() {
         });
         resolvedJdId = createdJd.id;
         setJobDescriptions((prev) => [createdJd, ...prev]);
+        setSelectedJobDescriptionId(createdJd.id);
+        setJdMode("saved");
+        setInlineJdTitle("");
+        setInlineJdText("");
       }
 
       const formData = new FormData();

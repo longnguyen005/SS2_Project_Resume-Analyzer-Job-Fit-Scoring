@@ -56,5 +56,9 @@ describe("Repository hygiene, CI pipeline, and English documentation", () => {
     expect(apiContract).toContain("POST `/cv/{cv_id}/reanalyze`");
     expect(apiContract).toContain("DELETE `/cv/{cv_id}`");
     expect(apiContract).toContain("matched_keywords");
+    expect(apiContract).toContain("PIPELINE_MODE=inline");
+    expect(apiContract).not.toContain("stored_filename");
+    expect(apiContract).not.toContain("storage_path");
+    expect(apiContract).not.toContain("FROZEN as of Week 12");
   });
 });

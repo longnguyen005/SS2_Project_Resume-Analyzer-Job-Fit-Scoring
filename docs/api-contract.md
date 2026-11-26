@@ -1,8 +1,8 @@
-# API Contract — Resume Analyzer v1 (FROZEN)
+# API Contract — ResumeAI v1.2
 
-> **Status**: FROZEN as of Week 12  
+> **Status**: Active (Phase 2 — ATS Intelligence, Lifecycle & Instant Demo)  
 > **Base URL**: `{BACKEND_PUBLIC_URL}/api/v1`  
-> **Auth**: JWT Bearer token (except registration and login)  
+> **Auth**: JWT Bearer token (except registration, login, and `/auth/demo`)  
 
 ---
 
@@ -290,9 +290,6 @@ Upload a CV for analysis.
     "id": "uuid",
     "job_description_id": "uuid | null",
     "filename": "resume.pdf",
-    "stored_filename": "abc123.pdf",
-    "storage_path": "/app/uploads/user_id/abc123.pdf",
-    "storage_key": "uploads/user_id/abc123.pdf | null",
     "storage_url": "https://... | null",
     "file_type": "pdf",
     "file_size_bytes": 123456,
@@ -308,8 +305,8 @@ Upload a CV for analysis.
 
 Implementation note:
 
-- Upload success means the backend has accepted the file, stored metadata, and triggered the staged n8n workflow.
-- The active background runtime contract is `backend -> n8n -> file-worker -> ai-worker -> persistence-worker`.
+- Internal server filesystem fields are intentionally redacted from `CvUploadRead`.
+- Background execution supports both `PIPELINE_MODE=inline` (in-process async runner) and `PIPELINE_MODE=n8n` (`backend -> n8n -> file-worker -> ai-worker -> persistence-worker`).
 
 **Errors**: `400` unsupported file type or size exceeded, `404` JD not found, `503` n8n not configured.
 
@@ -328,6 +325,7 @@ List all CVs owned by the current user with analysis summary (sorted by `created
     {
       "id": "uuid",
       "job_description_id": "uuid | null",
+      "job_description_title": "Senior Fullstack Engineer | null",
       "filename": "resume.pdf",
       "file_type": "pdf",
       "file_size_bytes": 123456,
@@ -337,19 +335,11 @@ List all CVs owned by the current user with analysis summary (sorted by `created
       "created_at": "2026-01-01T00:00:00Z",
       "updated_at": "2026-01-01T00:00:00Z",
       "analysis_summary": {
-        "job_description_id": "uuid | null",
-    "job_description_title": "Senior Fullstack Engineer | null",
-    "jd_match_rate": 85,
-    "matched_keywords": ["Python", "FastAPI", "React", "PostgreSQL"],
-    "missing_keywords": ["Kubernetes"],
-    "extracted_text_preview": "Plain text preview extracted from resume...",
-    "ats_checks": [
-      { "label": "Contact Information", "status": "pass", "detail": "Email and direct phone or profile link detected cleanly." }
-    ],
-    "overall_score": 82,
+        "overall_score": 82,
         "grade": "Very Good",
         "analyzed_at": "2026-01-01T00:00:00Z",
-        "analysis_provider": "gemini"
+        "analysis_provider": "gemini",
+        "jd_match_rate": 85
       }
     }
   ]

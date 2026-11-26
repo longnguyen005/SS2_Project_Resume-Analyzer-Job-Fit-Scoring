@@ -818,6 +818,17 @@ export async function handleDemoApiRequest(path, options = {}, createError) {
       state.uploads = state.uploads.map((cv) =>
         cv.job_description_id === jdId ? { ...cv, job_description_id: null, job_description_title: null } : cv,
       );
+      if (state.results) {
+        for (const key of Object.keys(state.results)) {
+          if (state.results[key]?.job_description_id === jdId) {
+            state.results[key] = {
+              ...state.results[key],
+              job_description_id: null,
+              job_description_title: null,
+            };
+          }
+        }
+      }
       writeDemoState(state);
       return { id: jdId };
     }

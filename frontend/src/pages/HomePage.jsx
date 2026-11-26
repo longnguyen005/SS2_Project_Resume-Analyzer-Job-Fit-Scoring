@@ -12,7 +12,7 @@ import { featureCards, homeTrustPills } from "../lib/mockData";
 export default function HomePage() {
   const location = useLocation();
   const navigate = useNavigate();
-  const { isAuthenticated, loginDemo, logout } = useAuth();
+  const { isAuthenticated, loginDemo } = useAuth();
   const [isStartingDemo, setIsStartingDemo] = useState(false);
   const flash = location.state?.flash;
 
@@ -24,11 +24,6 @@ export default function HomePage() {
     } finally {
       setIsStartingDemo(false);
     }
-  }
-
-  function handleLogout() {
-    logout();
-    navigate("/", { replace: true });
   }
 
   const navActions = isAuthenticated

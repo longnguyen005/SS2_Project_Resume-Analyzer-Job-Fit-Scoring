@@ -8,7 +8,7 @@ import LoginPage from "../pages/LoginPage";
 import UploadPage from "../pages/UploadPage";
 import { AuthProvider } from "../context/AuthContext";
 import { clearToken, getToken, saveToken } from "../lib/auth";
-import { DEMO_TOKEN, isBrowserDemoActive } from "../lib/demoStore";
+import { DEMO_TOKEN, handleDemoApiRequest, isBrowserDemoActive } from "../lib/demoStore";
 
 afterEach(() => {
   cleanup();
@@ -47,7 +47,14 @@ describe("Phase 2 Hybrid Instant Demo, Inline JD Upload & JD Templates", () => {
     expect(screen.getByText(/Alex_Rivera_Backend_Platform_CV\.pdf/i)).toBeInTheDocument();
     expect(screen.getByText(/Demo Sandbox/i)).toBeInTheDocument();
     expect(getToken()).toBe(DEMO_TOKEN);
+    expect(localStorage.getItem("resume-analyzer-token")).toBeNull();
     expect(isBrowserDemoActive()).toBe(true);
+
+    // Deleting a JD in demoStore also nulls out job_description_id on stored results
+    await handleDemoApiRequest("/jd/demo-jd-fullstack", { method: "DELETE" });
+    const resultAfterJdDelete = await handleDemoApiRequest("/cv/demo-cv-fullstack-v2/result", { method: "GET" });
+    expect(resultAfterJdDelete.job_description_id).toBeNull();
+    expect(resultAfterJdDelete.job_description_title).toBeNull();
 
     // Review Focus #4: saving a real JWT immediately clears sandbox state
     saveToken("real-backend-jwt");

@@ -61,14 +61,23 @@ export default function TopNav({ actions = [], compact = false }) {
                 ? "Exploring interactive browser workspace pre-loaded with 3 sample CVs & 2 target JDs."
                 : "Exploring an isolated demo account pre-loaded with sample CVs & JDs (auto-cleans after 24h)."}
             </span>
-            <button
-              type="button"
-              className="demo-banner-dismiss"
-              onClick={handleDismissBanner}
-              aria-label="Dismiss demo notice"
-            >
-              Dismiss
-            </button>
+            <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
+              <button
+                type="button"
+                className="demo-banner-dismiss"
+                onClick={handleLogout}
+              >
+                Exit Demo
+              </button>
+              <button
+                type="button"
+                className="demo-banner-dismiss"
+                onClick={handleDismissBanner}
+                aria-label="Dismiss demo notice"
+              >
+                Dismiss
+              </button>
+            </div>
           </div>
         </div>
       ) : null}

@@ -44,11 +44,6 @@ async def extract_cv_text(db: AsyncSession, cv_upload_id: UUID) -> tuple[CvUploa
 
     cached_text = (cv_upload.extracted_text or "").strip()
     if cached_text:
-        cv_upload.failure_reason = None
-        cv_upload.failed_stage = None
-        cv_upload.updated_at = utc_now()
-        await db.commit()
-        await db.refresh(cv_upload)
         return cv_upload, cv_upload.extracted_text or cached_text
 
     try:

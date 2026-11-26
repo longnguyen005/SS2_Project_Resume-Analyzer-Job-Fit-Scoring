@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import secrets
 from datetime import datetime, timedelta, timezone
 from uuid import uuid4
@@ -110,7 +111,7 @@ async def purge_expired_demo_users(db: AsyncSession, *, now: datetime | None = N
     await db.commit()
 
     for path in stale_paths:
-        delete_stored_upload(path)
+        await asyncio.to_thread(delete_stored_upload, path)
 
     return len(expired_users)
 
