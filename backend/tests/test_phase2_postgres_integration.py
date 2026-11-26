@@ -136,7 +136,11 @@ class Phase2PostgresIntegrationTests(IsolatedAsyncioTestCase):
         self.assertEqual(reanalyze_res.json()["data"]["status"], "pending")
         self.assertEqual(reanalyze_res.json()["data"]["job_description_id"], backend_jd["id"])
 
-        with patch("app.services.inline_pipeline.settings.ai_allow_deterministic_fallback", True):
+        with (
+            patch("app.services.inline_pipeline.settings.ai_allow_deterministic_fallback", True),
+            patch("app.services.resume_analyzer.settings.ai_api_key", ""),
+            patch("app.services.resume_analyzer.settings.ai_fallback_api_key", ""),
+        ):
             async with async_session_factory() as db:
                 completed = await run_inline_cv_pipeline(db, UUID(v1_cv["id"]))
         self.assertTrue(completed)

@@ -36,6 +36,14 @@ def clear_demo_rate_limit_state() -> None:
 def _enforce_demo_rate_limit(request: Request) -> None:
     client_host = request.client.host if request.client and request.client.host else "unknown"
     now = monotonic()
+    if len(_demo_rate_limit_buckets) > 1024:
+        stale_hosts = [
+            host
+            for host, timestamps in _demo_rate_limit_buckets.items()
+            if not timestamps or (now - timestamps[-1]) > _DEMO_RATE_LIMIT_WINDOW_SECONDS
+        ]
+        for host in stale_hosts:
+            _demo_rate_limit_buckets.pop(host, None)
     bucket = _demo_rate_limit_buckets[client_host]
     while bucket and (now - bucket[0]) > _DEMO_RATE_LIMIT_WINDOW_SECONDS:
         bucket.popleft()
