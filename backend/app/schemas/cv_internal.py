@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from uuid import UUID
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 class InternalBreakdownItem(BaseModel):
@@ -40,6 +40,9 @@ class InternalResumeAnalysisPayload(BaseModel):
     strengths: list[str]
     improvements: list[str]
     suggestions: list[InternalSuggestionItem]
+    matched_keywords: list[str] = Field(default_factory=list)
+    missing_keywords: list[str] = Field(default_factory=list)
+    jd_match_rate: int | None = None
 
 
 class InternalCvResumeStageResponse(BaseModel):

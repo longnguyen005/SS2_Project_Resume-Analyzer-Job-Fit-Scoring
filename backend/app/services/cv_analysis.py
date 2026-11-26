@@ -72,4 +72,7 @@ def serialize_analysis_payload(analysis_payload: ResumeAnalysisPayload) -> dict:
             }
             for item in analysis_payload.suggestions
         ],
+        "matched_keywords": list(analysis_payload.matched_keywords),
+        "missing_keywords": list(analysis_payload.missing_keywords),
+        "jd_match_rate": analysis_payload.jd_match_rate,
     }

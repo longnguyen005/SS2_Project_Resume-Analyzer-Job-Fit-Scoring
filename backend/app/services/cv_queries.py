@@ -13,7 +13,10 @@ from app.models import AnalysisResult, CvUpload, JobDescription
 async def list_user_cv_uploads(db: AsyncSession, user_id: UUID) -> list[CvUpload]:
     result = await db.execute(
         select(CvUpload)
-        .options(selectinload(CvUpload.analysis_results))
+        .options(
+            selectinload(CvUpload.job_description),
+            selectinload(CvUpload.analysis_results),
+        )
         .where(CvUpload.user_id == user_id)
         .order_by(CvUpload.created_at.desc())
     )
@@ -41,15 +44,23 @@ async def get_user_cv_upload(
     user_id: UUID,
     *,
     include_analysis_details: bool = False,
+    for_update: bool = False,
 ) -> CvUpload | None:
     query = select(CvUpload).where(CvUpload.id == cv_upload_id, CvUpload.user_id == user_id)
     if include_analysis_details:
         query = query.options(
+            selectinload(CvUpload.job_description),
+            selectinload(CvUpload.analysis_results).selectinload(AnalysisResult.job_description),
             selectinload(CvUpload.analysis_results).selectinload(AnalysisResult.category_scores),
             selectinload(CvUpload.analysis_results).selectinload(AnalysisResult.suggestions),
         )
     else:
-        query = query.options(selectinload(CvUpload.analysis_results))
+        query = query.options(
+            selectinload(CvUpload.job_description),
+            selectinload(CvUpload.analysis_results),
+        )
+    if for_update:
+        query = query.with_for_update().execution_options(populate_existing=True)
 
     result = await db.execute(query)
     return result.scalar_one_or_none()

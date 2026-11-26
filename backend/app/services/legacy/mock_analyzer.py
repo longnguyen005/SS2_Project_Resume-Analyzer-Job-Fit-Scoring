@@ -22,6 +22,7 @@ from app.services.ai_response_normalizer import (
     summary_from_score,
     weighted_overall_score,
 )
+from app.services.keyword_matcher import extract_keyword_alignment
 
 _STRENGTHS_POOL = [
     "Resume structure is clear and easy to scan quickly.",
@@ -81,9 +82,13 @@ def build_mock_resume_analysis(resume_text: str, job_description_text: str | Non
 
     word_count = len([token for token in resume_text.split() if token.strip()])
     has_job_description = bool(job_description_text and job_description_text.strip())
+    alignment = extract_keyword_alignment(resume_text, job_description_text)
 
     base_floor = 72 if word_count > 120 else 66
-    jd_bonus = 4 if has_job_description else 0
+    if alignment.jd_match_rate is not None:
+        jd_bonus = round((alignment.jd_match_rate - 50) * 0.16)
+    else:
+        jd_bonus = 4 if has_job_description else 0
 
     skills_score = bounded_score(base_floor + jd_bonus + rng.randint(6, 16))
     experience_score = bounded_score(base_floor + rng.randint(4, 15))
@@ -106,7 +111,10 @@ def build_mock_resume_analysis(resume_text: str, job_description_text: str | Non
     needs_work_pct = max(100 - strong_pct - good_pct, 8)
 
     improvements_pool = list(_IMPROVEMENTS_POOL)
-    if has_job_description:
+    if alignment.missing_keywords:
+        top_missing = ", ".join(alignment.missing_keywords[:4])
+        improvements_pool.insert(0, f"Address missing target JD keywords where applicable: {top_missing}.")
+    elif has_job_description:
         improvements_pool.append("Mirror important language from the target job description more directly.")
 
     return ResumeAnalysisPayload(
@@ -131,6 +139,9 @@ def build_mock_resume_analysis(resume_text: str, job_description_text: str | Non
             LegendItem(label="Needs Work", value=f"{needs_work_pct}%", tone="orange"),
         ],
         strengths=rng.sample(_STRENGTHS_POOL, 4),
-        improvements=rng.sample(improvements_pool, 3),
+        improvements=improvements_pool[:3] if alignment.missing_keywords else rng.sample(improvements_pool, 3),
         suggestions=rng.sample(_SUGGESTIONS_POOL, 4),
+        matched_keywords=alignment.matched_keywords,
+        missing_keywords=alignment.missing_keywords,
+        jd_match_rate=alignment.jd_match_rate,
     )

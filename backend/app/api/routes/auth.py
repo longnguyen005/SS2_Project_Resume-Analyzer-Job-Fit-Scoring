@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import secrets
+from collections import defaultdict, deque
+from time import monotonic
 from urllib.parse import urlencode
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -16,10 +18,33 @@ from app.core.config import settings
 from app.core.oauth import get_oauth_client
 from app.core.security import create_access_token, get_password_hash, verify_password
 from app.models import User
-from app.schemas.auth import TokenResponse, UserCreate, UserRead
+from app.schemas.auth import DemoTokenResponse, TokenResponse, UserCreate, UserRead, UserUpdate
 from app.schemas.common import APIResponse
+from app.services.demo_seed import provision_ephemeral_demo_workspace
 
 router = APIRouter()
+
+_DEMO_RATE_LIMIT_MAX_REQUESTS = 15
+_DEMO_RATE_LIMIT_WINDOW_SECONDS = 60.0
+_demo_rate_limit_buckets: dict[str, deque[float]] = defaultdict(deque)
+
+
+def clear_demo_rate_limit_state() -> None:
+    _demo_rate_limit_buckets.clear()
+
+
+def _enforce_demo_rate_limit(request: Request) -> None:
+    client_host = request.client.host if request.client and request.client.host else "unknown"
+    now = monotonic()
+    bucket = _demo_rate_limit_buckets[client_host]
+    while bucket and (now - bucket[0]) > _DEMO_RATE_LIMIT_WINDOW_SECONDS:
+        bucket.popleft()
+    if len(bucket) >= _DEMO_RATE_LIMIT_MAX_REQUESTS:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Too many demo sessions requested. Please wait a minute and try again.",
+        )
+    bucket.append(now)
 
 
 @router.post("/register", response_model=APIResponse[UserRead], status_code=status.HTTP_201_CREATED)
@@ -56,6 +81,58 @@ async def login_user(
 @router.get("/me", response_model=APIResponse[UserRead])
 async def read_current_user(current_user: User = Depends(get_current_user)) -> APIResponse[UserRead]:
     return APIResponse(message="Current user retrieved successfully.", data=UserRead.model_validate(current_user))
+
+
+@router.patch("/me", response_model=APIResponse[UserRead])
+async def update_current_user(
+    payload: UserUpdate,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> APIResponse[UserRead]:
+    updated = False
+    if payload.full_name is not None:
+        cleaned_name = payload.full_name.strip()
+        if len(cleaned_name) < 2:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Full name must be at least 2 characters.",
+            )
+        current_user.full_name = cleaned_name
+        updated = True
+
+    if payload.new_password is not None:
+        if not payload.current_password or not verify_password(
+            payload.current_password, current_user.hashed_password
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Current password is incorrect.",
+            )
+        current_user.hashed_password = get_password_hash(payload.new_password)
+        updated = True
+
+    if updated:
+        await db.commit()
+        await db.refresh(current_user)
+
+    return APIResponse(message="Profile updated successfully.", data=UserRead.model_validate(current_user))
+
+
+@router.post("/demo", response_model=APIResponse[DemoTokenResponse])
+async def login_demo_user(
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+) -> APIResponse[DemoTokenResponse]:
+    _enforce_demo_rate_limit(request)
+    demo_user = await provision_ephemeral_demo_workspace(db)
+    token = create_access_token(str(demo_user.id))
+    return APIResponse(
+        message="Instant demo workspace ready.",
+        data=DemoTokenResponse(
+            access_token=token,
+            user=UserRead.model_validate(demo_user),
+        ),
+    )
 
 
 @router.get("/oauth/{provider}/login")

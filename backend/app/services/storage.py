@@ -156,3 +156,33 @@ def _upload_file_to_r2(source_path: Path, object_key: str, content_type: str) ->
             Key=object_key,
             ExtraArgs={"ContentType": content_type},
         )
+
+
+def delete_stored_upload(storage_path: str | None) -> bool:
+    """Safely delete a local uploaded file strictly confined inside ``settings.upload_dir``."""
+    raw = str(storage_path or "").strip()
+    if not raw or "://" in raw:
+        return False
+
+    try:
+        upload_root = Path(settings.upload_dir).resolve()
+        candidate = Path(raw).resolve()
+    except OSError:
+        return False
+
+    if candidate == upload_root or not candidate.is_relative_to(upload_root):
+        logger.warning("event=storage_delete_refused_outside_upload_dir path=%s", raw)
+        return False
+
+    if not candidate.is_file():
+        return False
+
+    try:
+        candidate.unlink(missing_ok=True)
+        parent = candidate.parent
+        if parent != upload_root and parent.is_dir() and not any(parent.iterdir()):
+            parent.rmdir()
+        return True
+    except OSError as exc:
+        logger.warning("event=storage_delete_failed path=%s error=%s", raw, exc)
+        return False

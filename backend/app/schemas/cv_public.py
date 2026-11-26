@@ -1,9 +1,10 @@
 from __future__ import annotations
 
 from datetime import datetime
+from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class CvUploadRead(BaseModel):
@@ -28,6 +29,7 @@ class CvHistoryAnalysisSummaryRead(BaseModel):
     grade: str | None
     analyzed_at: datetime | None
     analysis_provider: str | None = None
+    jd_match_rate: int | None = None
 
 
 class CvHistoryItemRead(BaseModel):
@@ -35,6 +37,7 @@ class CvHistoryItemRead(BaseModel):
 
     id: UUID
     job_description_id: UUID | None
+    job_description_title: str | None = None
     filename: str
     file_type: str
     file_size_bytes: int
@@ -44,6 +47,11 @@ class CvHistoryItemRead(BaseModel):
     created_at: datetime
     updated_at: datetime
     analysis_summary: CvHistoryAnalysisSummaryRead | None = None
+
+
+class CvReanalyzeRequest(BaseModel):
+    job_description_id: UUID | None = None
+    clear_job_description: bool = False
 
 
 class CvStatusRead(BaseModel):
@@ -79,11 +87,24 @@ class CvResultSuggestion(BaseModel):
     tone: str
 
 
+class CvAtsCheckItem(BaseModel):
+    label: str
+    status: Literal["pass", "warn"]
+    detail: str
+
+
 class CvResultRead(BaseModel):
     cv_id: UUID
     filename: str
     analyzed_at: datetime
     analysis_provider: str | None = None
+    job_description_id: UUID | None = None
+    job_description_title: str | None = None
+    jd_match_rate: int | None = None
+    matched_keywords: list[str] = Field(default_factory=list)
+    missing_keywords: list[str] = Field(default_factory=list)
+    extracted_text_preview: str | None = None
+    ats_checks: list[CvAtsCheckItem] = Field(default_factory=list)
     overall_score: int
     grade: str
     summary: str

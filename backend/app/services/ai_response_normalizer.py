@@ -10,7 +10,9 @@ from __future__ import annotations
 
 import json
 import logging
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+
+from app.services.keyword_matcher import extract_keyword_alignment
 
 logger = logging.getLogger(__name__)
 
@@ -100,6 +102,7 @@ ROOT_SCHEMA_KEYS = frozenset(
         "suggestions",
     }
 )
+OPTIONAL_ROOT_SCHEMA_KEYS = frozenset({"matched_keywords", "missing_keywords"})
 BREAKDOWN_SCHEMA_KEYS = frozenset({"title", "score", "status"})
 SKILL_CHART_SCHEMA_KEYS = frozenset({"label", "value"})
 CONTENT_QUALITY_SCHEMA_KEYS = frozenset({"label", "value", "tone"})
@@ -156,6 +159,9 @@ class ResumeAnalysisPayload:
     strengths: list[str]
     improvements: list[str]
     suggestions: list[SuggestionItem]
+    matched_keywords: list[str] = field(default_factory=list)
+    missing_keywords: list[str] = field(default_factory=list)
+    jd_match_rate: int | None = None
 
 
 # ---------------------------------------------------------------------------
@@ -263,11 +269,16 @@ def parse_json_content(content: str) -> dict:
     if not isinstance(parsed, dict):
         raise ValueError("AI response JSON root must be an object")
 
-    _ensure_allowed_keys(parsed, ROOT_SCHEMA_KEYS, "root object")
+    _ensure_allowed_keys(parsed, ROOT_SCHEMA_KEYS | OPTIONAL_ROOT_SCHEMA_KEYS, "root object")
     return parsed
 
 
-def payload_from_ai_json(data: dict) -> ResumeAnalysisPayload:
+def payload_from_ai_json(
+    data: dict,
+    *,
+    resume_text: str = "",
+    job_description_text: str | None = None,
+) -> ResumeAnalysisPayload:
     provided_overall_score = bounded_score(_coerce_int(data.get("overall_score"), default=60))
     breakdown = normalize_breakdown(data.get("breakdown"), provided_overall_score)
     overall_score = calculate_overall_score(breakdown)
@@ -302,6 +313,23 @@ def payload_from_ai_json(data: dict) -> ResumeAnalysisPayload:
         ],
     )
     suggestions = normalize_suggestions(data.get("suggestions"))
+    llm_matched = _coerce_raw_keywords(data.get("matched_keywords"))
+    llm_missing = _coerce_raw_keywords(data.get("missing_keywords"))
+
+    if resume_text or job_description_text or llm_matched or llm_missing:
+        alignment = extract_keyword_alignment(
+            resume_text=resume_text,
+            job_description_text=job_description_text,
+            llm_matched=llm_matched,
+            llm_missing=llm_missing,
+        )
+        matched_keywords = alignment.matched_keywords
+        missing_keywords = alignment.missing_keywords
+        jd_match_rate = alignment.jd_match_rate
+    else:
+        matched_keywords = []
+        missing_keywords = []
+        jd_match_rate = None
 
     return ResumeAnalysisPayload(
         overall_score=overall_score,
@@ -313,6 +341,9 @@ def payload_from_ai_json(data: dict) -> ResumeAnalysisPayload:
         strengths=strengths,
         improvements=improvements,
         suggestions=suggestions,
+        matched_keywords=matched_keywords,
+        missing_keywords=missing_keywords,
+        jd_match_rate=jd_match_rate,
     )
 
 
@@ -511,3 +542,9 @@ def _ensure_allowed_keys(value: dict, allowed_keys: frozenset[str], label: str) 
     extra_keys = sorted(set(value) - allowed_keys)
     if extra_keys:
         raise ValueError(f"AI response {label} included unexpected fields: {', '.join(extra_keys)}")
+
+
+def _coerce_raw_keywords(value: object) -> list[str]:
+    if not isinstance(value, list):
+        return []
+    return [str(item).strip() for item in value if str(item).strip()]

@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.models import AnalysisResult, CategoryScore, CvUpload, Suggestion
 from app.schemas.cv_internal import InternalCvCompleteRequest
 from app.schemas.cv_public import (
+    CvAtsCheckItem,
     CvHistoryAnalysisSummaryRead,
     CvHistoryItemRead,
     CvResultBreakdownItem,
@@ -31,6 +32,7 @@ from app.services.ai_response_normalizer import (
     summary_from_score,
 )
 from app.services.cv_queries import get_latest_analysis_result, load_cv_with_job_description
+from app.services.keyword_matcher import evaluate_ats_checks, extract_keyword_alignment
 
 
 class CompleteAnalysisResult(NamedTuple):
@@ -87,6 +89,9 @@ def deserialize_complete_payload(payload: InternalCvCompleteRequest) -> ResumeAn
             )
             for item in payload.analysis.suggestions
         ],
+        matched_keywords=list(payload.analysis.matched_keywords),
+        missing_keywords=list(payload.analysis.missing_keywords),
+        jd_match_rate=payload.analysis.jd_match_rate,
     )
 
 
@@ -105,6 +110,26 @@ async def save_analysis_result(
         await db.delete(existing_result)
     await db.flush()
 
+    jd_text = (
+        cv_upload.job_description.description_text
+        if _safe_loaded_rel(cv_upload, "job_description") is not None
+        else None
+    )
+    if (
+        not analysis_payload.matched_keywords
+        and not analysis_payload.missing_keywords
+        and analysis_payload.jd_match_rate is None
+        and (cv_upload.extracted_text or jd_text)
+    ):
+        computed = extract_keyword_alignment(cv_upload.extracted_text or "", jd_text)
+        matched_keywords = computed.matched_keywords
+        missing_keywords = computed.missing_keywords
+        jd_match_rate = computed.jd_match_rate
+    else:
+        matched_keywords = list(analysis_payload.matched_keywords)
+        missing_keywords = list(analysis_payload.missing_keywords)
+        jd_match_rate = analysis_payload.jd_match_rate
+
     analysis_result = AnalysisResult(
         cv_upload_id=cv_upload.id,
         job_description_id=cv_upload.job_description_id,
@@ -119,6 +144,9 @@ async def save_analysis_result(
                 {"label": item.label, "value": item.value, "tone": item.tone}
                 for item in analysis_payload.content_quality
             ],
+            "matched_keywords": matched_keywords,
+            "missing_keywords": missing_keywords,
+            "jd_match_rate": jd_match_rate,
         },
         ai_provider=provider_name,
         token_usage=None,
@@ -211,11 +239,45 @@ def build_cv_result_read(cv_upload: CvUpload, analysis_result: AnalysisResult) -
         for item in analysis_result.suggestions
     ]
 
+    analysis_jd = _safe_loaded_rel(analysis_result, "job_description")
+    upload_jd = _safe_loaded_rel(cv_upload, "job_description")
+    resolved_jd = analysis_jd or upload_jd
+    resolved_jd_id = getattr(analysis_result, "job_description_id", None) or getattr(
+        cv_upload, "job_description_id", None
+    )
+    resolved_jd_title = getattr(resolved_jd, "title", None) if resolved_jd is not None else None
+
+    extracted_text = str(getattr(cv_upload, "extracted_text", None) or "")
+    if "matched_keywords" in raw_response or "missing_keywords" in raw_response or "jd_match_rate" in raw_response:
+        matched_keywords = [str(item) for item in raw_response.get("matched_keywords") or []]
+        missing_keywords = [str(item) for item in raw_response.get("missing_keywords") or []]
+        raw_rate = raw_response.get("jd_match_rate")
+        jd_match_rate = int(raw_rate) if raw_rate is not None else None
+    else:
+        jd_text = getattr(resolved_jd, "description_text", None) if resolved_jd is not None else None
+        computed = extract_keyword_alignment(extracted_text, jd_text)
+        matched_keywords = computed.matched_keywords
+        missing_keywords = computed.missing_keywords
+        jd_match_rate = computed.jd_match_rate
+
+    preview = extracted_text.strip()[:3000] or None
+    ats_checks = [
+        CvAtsCheckItem(**item)
+        for item in evaluate_ats_checks(extracted_text, getattr(cv_upload, "filename", ""))
+    ]
+
     return CvResultRead(
         cv_id=cv_upload.id,
         filename=cv_upload.filename,
         analyzed_at=analysis_result.updated_at,
         analysis_provider=analysis_result.ai_provider,
+        job_description_id=resolved_jd_id,
+        job_description_title=resolved_jd_title,
+        jd_match_rate=jd_match_rate,
+        matched_keywords=matched_keywords,
+        missing_keywords=missing_keywords,
+        extracted_text_preview=preview,
+        ats_checks=ats_checks,
         overall_score=analysis_result.overall_score or 0,
         grade=str(raw_response.get("grade") or grade_from_score(analysis_result.overall_score or 0)),
         summary=str(raw_response.get("summary") or summary_from_score(analysis_result.overall_score or 0)),
@@ -245,6 +307,8 @@ def build_cv_history_item_read(cv_upload: CvUpload) -> CvHistoryItemRead:
 
     analysis_summary = None
     if analysis_result is not None:
+        raw_response = getattr(analysis_result, "raw_ai_response", None) or {}
+        raw_rate = raw_response.get("jd_match_rate")
         analysis_summary = CvHistoryAnalysisSummaryRead(
             overall_score=analysis_result.overall_score,
             grade=grade_from_score(analysis_result.overall_score or 0)
@@ -252,11 +316,16 @@ def build_cv_history_item_read(cv_upload: CvUpload) -> CvHistoryItemRead:
             else None,
             analyzed_at=analysis_result.updated_at,
             analysis_provider=analysis_result.ai_provider,
+            jd_match_rate=int(raw_rate) if raw_rate is not None else None,
         )
+
+    upload_jd = _safe_loaded_rel(cv_upload, "job_description")
+    jd_title = getattr(upload_jd, "title", None) if upload_jd is not None else None
 
     return CvHistoryItemRead(
         id=cv_upload.id,
         job_description_id=cv_upload.job_description_id,
+        job_description_title=jd_title,
         filename=cv_upload.filename,
         file_type=cv_upload.file_type,
         file_size_bytes=cv_upload.file_size_bytes,
@@ -280,3 +349,10 @@ def _suggestion_tone_from_priority(priority: str) -> str:
     if "low" in normalized:
         return "blue"
     return "yellow"
+
+
+def _safe_loaded_rel(instance: object, attr_name: str) -> object | None:
+    instance_dict = getattr(instance, "__dict__", None)
+    if isinstance(instance_dict, dict) and "_sa_instance_state" in instance_dict:
+        return instance_dict.get(attr_name)
+    return getattr(instance, attr_name, None)

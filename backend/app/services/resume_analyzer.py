@@ -109,7 +109,11 @@ async def analyze_resume_with_ai(
     )
     content = extract_message_content(response_json)
     normalized = parse_json_content(content)
-    return payload_from_ai_json(normalized)
+    return payload_from_ai_json(
+        normalized,
+        resume_text=resume_text,
+        job_description_text=job_description_text,
+    )
 
 
 async def _request_ai_analysis(
