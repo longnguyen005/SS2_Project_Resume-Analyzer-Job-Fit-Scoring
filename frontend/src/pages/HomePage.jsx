@@ -1,6 +1,8 @@
+import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import FeatureCard from "../components/FeatureCard/FeatureCard";
 import Footer from "../components/Footer/Footer";
+import LoadingSpinner from "../components/LoadingSpinner";
 import SectionHeading from "../components/SectionHeading/SectionHeading";
 import TopNav from "../components/TopNav/TopNav";
 import { useAuth } from "../context/AuthContext";
@@ -10,8 +12,19 @@ import { featureCards, homeTrustPills } from "../lib/mockData";
 export default function HomePage() {
   const location = useLocation();
   const navigate = useNavigate();
-  const { isAuthenticated, logout } = useAuth();
+  const { isAuthenticated, loginDemo, logout } = useAuth();
+  const [isStartingDemo, setIsStartingDemo] = useState(false);
   const flash = location.state?.flash;
+
+  async function handleTryInstantDemo() {
+    setIsStartingDemo(true);
+    try {
+      await loginDemo();
+      navigate("/dashboard");
+    } finally {
+      setIsStartingDemo(false);
+    }
+  }
 
   function handleLogout() {
     logout();
@@ -52,12 +65,35 @@ export default function HomePage() {
                 improvement, and optimize your job application success rate.
               </p>
               <div className="hero-actions">
-                <Link className="nav-button primary large" to={isAuthenticated ? "/upload" : "/login"}>
-                  {isAuthenticated ? "Upload Resume" : "Login to Start"}
-                </Link>
+                {isAuthenticated ? (
+                  <Link className="nav-button primary large" to="/upload">
+                    Upload Resume
+                  </Link>
+                ) : (
+                  <button
+                    type="button"
+                    className="nav-button primary large"
+                    onClick={handleTryInstantDemo}
+                    disabled={isStartingDemo}
+                  >
+                    {isStartingDemo ? (
+                      <>
+                        <LoadingSpinner inline size={16} label="" />
+                        Starting Demo...
+                      </>
+                    ) : (
+                      "Try Instant Demo"
+                    )}
+                  </button>
+                )}
                 <Link className="nav-button secondary large" to={isAuthenticated ? "/job-descriptions" : "/result?demo=sample"}>
                   {isAuthenticated ? "Manage Job Descriptions" : "See Example Report"}
                 </Link>
+                {!isAuthenticated ? (
+                  <Link className="nav-button ghost large" to="/login">
+                    Sign In
+                  </Link>
+                ) : null}
               </div>
               <div className="trust-row">
                 {homeTrustPills.map((item) => (

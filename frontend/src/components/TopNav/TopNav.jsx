@@ -3,13 +3,18 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import BrandLogo from "../BrandLogo/BrandLogo";
 import { useAuth } from "../../context/AuthContext";
+import { dismissDemoBanner, isDemoBannerDismissed } from "../../lib/demoStore";
 
 export default function TopNav({ actions = [], compact = false }) {
   const location = useLocation();
   const navigate = useNavigate();
   const menuRef = useRef(null);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
-  const { currentUser, isAuthenticated, logout } = useAuth();
+  const [bannerHidden, setBannerHidden] = useState(() => isDemoBannerDismissed());
+  const { currentUser, isAuthenticated, isBrowserDemo, logout } = useAuth();
+
+  const isEphemeralBackendDemo = Boolean(currentUser?.email?.endsWith("@demo.resumeai.app")) && !isBrowserDemo;
+  const showDemoBanner = isAuthenticated && (isBrowserDemo || isEphemeralBackendDemo) && !bannerHidden;
 
   const initial = useMemo(() => {
     const source = currentUser?.full_name?.trim() || currentUser?.email || "";
@@ -39,8 +44,34 @@ export default function TopNav({ actions = [], compact = false }) {
     navigate("/", { replace: true });
   }
 
+  function handleDismissBanner() {
+    dismissDemoBanner();
+    setBannerHidden(true);
+  }
+
   return (
-    <header className={`top-nav${compact ? " compact" : ""}`}>
+    <header className={`top-nav print-hide${compact ? " compact" : ""}`}>
+      {showDemoBanner ? (
+        <div className="demo-sandbox-banner" role="status">
+          <div className="shell demo-sandbox-banner-inner">
+            <span>
+              <strong>{isBrowserDemo ? "Demo Sandbox" : "Live Demo Workspace"}</strong>
+              {" — "}
+              {isBrowserDemo
+                ? "Exploring interactive browser workspace pre-loaded with 3 sample CVs & 2 target JDs."
+                : "Exploring an isolated demo account pre-loaded with sample CVs & JDs (auto-cleans after 24h)."}
+            </span>
+            <button
+              type="button"
+              className="demo-banner-dismiss"
+              onClick={handleDismissBanner}
+              aria-label="Dismiss demo notice"
+            >
+              Dismiss
+            </button>
+          </div>
+        </div>
+      ) : null}
       <div className="shell top-nav-inner">
         <BrandLogo />
         <nav className="top-nav-actions">

@@ -1,4 +1,5 @@
 import { clearToken, getToken } from "./auth";
+import { handleDemoApiRequest, isBrowserDemoToken } from "./demoStore";
 
 export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "http://localhost:8000/api/v1";
 
@@ -69,6 +70,16 @@ function unwrapResponseData(data) {
 
 export async function apiRequest(path, options = {}) {
   const token = getToken();
+  const isDirectAuthEndpoint = path === "/auth/login" || path === "/auth/register" || path === "/auth/demo";
+
+  if (isBrowserDemoToken(token) && !isDirectAuthEndpoint) {
+    return handleDemoApiRequest(
+      path,
+      options,
+      (message, status) => new APIError(message, status),
+    );
+  }
+
   const headers = new Headers(options.headers || {});
   const isFormData = options.body instanceof FormData;
 

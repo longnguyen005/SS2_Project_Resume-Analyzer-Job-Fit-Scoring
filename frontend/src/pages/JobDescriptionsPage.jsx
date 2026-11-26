@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import TopNav from "../components/TopNav/TopNav";
 import { useAuth } from "../context/AuthContext";
 import { apiRequest } from "../lib/api";
+import { ROLE_JD_TEMPLATES } from "../lib/demoStore";
 
 export default function JobDescriptionsPage() {
   const navigate = useNavigate();
@@ -157,6 +158,24 @@ export default function JobDescriptionsPage() {
           <div className="jd-layout">
             <section className="jd-form-card">
               <h2>{editingId ? "Update Job Description" : "Create Job Description"}</h2>
+              <div className="jd-template-bar">
+                <small>Quick-start role templates:</small>
+                <div className="sample-role-pills">
+                  {ROLE_JD_TEMPLATES.map((tpl) => (
+                    <button
+                      key={tpl.id}
+                      type="button"
+                      className="sample-role-pill"
+                      onClick={() => {
+                        setForm({ title: tpl.title, description_text: tpl.description_text });
+                        setMessage("");
+                      }}
+                    >
+                      {tpl.shortLabel}
+                    </button>
+                  ))}
+                </div>
+              </div>
               <form className="jd-form-stack" onSubmit={handleSubmit}>
                 <label className="auth-field">
                   <span>Title</span>

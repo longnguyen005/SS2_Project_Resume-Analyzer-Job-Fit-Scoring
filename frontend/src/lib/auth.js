@@ -1,3 +1,5 @@
+import { DEMO_TOKEN, deactivateBrowserDemo } from "./demoStore";
+
 const TOKEN_KEY = "resume-analyzer-token";
 export const AUTH_CHANGED_EVENT = "resume-analyzer-auth-changed";
 
@@ -10,11 +12,15 @@ export function getToken() {
 }
 
 export function saveToken(token) {
+  if (token !== DEMO_TOKEN) {
+    deactivateBrowserDemo();
+  }
   localStorage.setItem(TOKEN_KEY, token);
   notifyAuthChanged();
 }
 
 export function clearToken() {
+  deactivateBrowserDemo();
   localStorage.removeItem(TOKEN_KEY);
   notifyAuthChanged();
 }

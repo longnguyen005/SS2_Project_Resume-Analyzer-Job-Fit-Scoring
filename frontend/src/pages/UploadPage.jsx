@@ -4,6 +4,7 @@ import LoadingSpinner from "../components/LoadingSpinner";
 import TopNav from "../components/TopNav/TopNav";
 import { useAuth } from "../context/AuthContext";
 import { apiRequest } from "../lib/api";
+import { ROLE_JD_TEMPLATES } from "../lib/demoStore";
 import { Upload, Check, Shield, Sparkles } from "lucide-react";
 
 const MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024;
@@ -27,7 +28,10 @@ export default function UploadPage() {
   const [file, setFile] = useState(null);
   const [isDragging, setIsDragging] = useState(false);
   const [jobDescriptions, setJobDescriptions] = useState([]);
+  const [jdMode, setJdMode] = useState("saved");
   const [selectedJobDescriptionId, setSelectedJobDescriptionId] = useState("");
+  const [inlineJdTitle, setInlineJdTitle] = useState("");
+  const [inlineJdText, setInlineJdText] = useState("");
   const [message, setMessage] = useState("");
   const [messageType, setMessageType] = useState("");
   const [isUploading, setIsUploading] = useState(false);
@@ -119,17 +123,37 @@ export default function UploadPage() {
       return;
     }
 
+    if (jdMode === "inline" && (inlineJdTitle.trim() || inlineJdText.trim())) {
+      if (inlineJdTitle.trim().length < 2 || inlineJdText.trim().length < 20) {
+        setMessageType("error");
+        setMessage("Please enter a job title and at least 20 characters of job description text.");
+        return;
+      }
+    }
+
     setIsUploading(true);
     setMessage("");
 
-    const formData = new FormData();
-    formData.append("file", file);
-
-    if (selectedJobDescriptionId) {
-      formData.append("job_description_id", selectedJobDescriptionId);
-    }
-
     try {
+      let resolvedJdId = jdMode === "saved" ? selectedJobDescriptionId : "";
+      if (jdMode === "inline" && inlineJdTitle.trim() && inlineJdText.trim()) {
+        const createdJd = await apiRequest("/jd", {
+          method: "POST",
+          body: JSON.stringify({
+            title: inlineJdTitle.trim(),
+            description_text: inlineJdText.trim(),
+          }),
+        });
+        resolvedJdId = createdJd.id;
+        setJobDescriptions((prev) => [createdJd, ...prev]);
+      }
+
+      const formData = new FormData();
+      formData.append("file", file);
+      if (resolvedJdId) {
+        formData.append("job_description_id", resolvedJdId);
+      }
+
       const data = await apiRequest("/cv/upload", {
         method: "POST",
         body: formData,
@@ -194,20 +218,81 @@ export default function UploadPage() {
               {file ? <strong className="selected-file">Selected file: {file.name}</strong> : null}
             </label>
 
-            <label className="auth-field">
-              <span>Link to Job Description (optional)</span>
-              <select
-                value={selectedJobDescriptionId}
-                onChange={(event) => setSelectedJobDescriptionId(event.target.value)}
-              >
-                <option value="">No linked job description</option>
-                {jobDescriptions.map((item) => (
-                  <option key={item.id} value={item.id}>
-                    {item.title}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <div className="jd-mode-box">
+              <div className="jd-mode-header">
+                <span>Target Job Description (optional — unlocks Keyword Gap Matrix)</span>
+                <div className="sample-role-pills" role="group" aria-label="Job description input mode">
+                  <button
+                    type="button"
+                    aria-pressed={jdMode === "saved"}
+                    className={`sample-role-pill${jdMode === "saved" ? " active" : ""}`}
+                    onClick={() => setJdMode("saved")}
+                  >
+                    Select Saved JD
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={jdMode === "inline"}
+                    className={`sample-role-pill${jdMode === "inline" ? " active" : ""}`}
+                    onClick={() => setJdMode("inline")}
+                  >
+                    Paste New JD Inline
+                  </button>
+                </div>
+              </div>
+
+              {jdMode === "saved" ? (
+                <label className="auth-field">
+                  <span>Saved Job Description</span>
+                  <select
+                    value={selectedJobDescriptionId}
+                    onChange={(event) => setSelectedJobDescriptionId(event.target.value)}
+                  >
+                    <option value="">No linked job description</option>
+                    {jobDescriptions.map((item) => (
+                      <option key={item.id} value={item.id}>
+                        {item.title}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ) : (
+                <div className="jd-form-stack" style={{ marginTop: "0.75rem" }}>
+                  <div className="sample-role-pills" aria-label="Quick JD role templates">
+                    {ROLE_JD_TEMPLATES.map((tpl) => (
+                      <button
+                        key={tpl.id}
+                        type="button"
+                        className="sample-role-pill"
+                        onClick={() => {
+                          setInlineJdTitle(tpl.title);
+                          setInlineJdText(tpl.description_text);
+                        }}
+                      >
+                        + {tpl.shortLabel}
+                      </button>
+                    ))}
+                  </div>
+                  <label className="auth-field">
+                    <span>Target Role Title</span>
+                    <input
+                      value={inlineJdTitle}
+                      onChange={(event) => setInlineJdTitle(event.target.value)}
+                      placeholder="e.g. Senior Fullstack Engineer"
+                    />
+                  </label>
+                  <label className="auth-field">
+                    <span>Job Description Text</span>
+                    <textarea
+                      rows="5"
+                      value={inlineJdText}
+                      onChange={(event) => setInlineJdText(event.target.value)}
+                      placeholder="Paste target role responsibilities, required tech stack, and qualifications..."
+                    />
+                  </label>
+                </div>
+              )}
+            </div>
 
             <div className="upload-highlight-grid">
               {uploadHighlights.map((item) => {

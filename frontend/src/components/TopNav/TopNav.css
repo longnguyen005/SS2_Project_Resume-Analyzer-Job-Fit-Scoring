@@ -105,3 +105,28 @@
 .user-dropdown-item.danger {
   color: var(--red);
 }
+
+.demo-sandbox-banner {
+  background: linear-gradient(90deg, rgba(63, 124, 255, 0.12) 0%, rgba(127, 61, 255, 0.12) 100%);
+  border-bottom: 1px solid rgba(63, 124, 255, 0.22);
+  font-size: 0.85rem;
+  color: var(--navy);
+}
+
+.demo-sandbox-banner-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.48rem 0;
+}
+
+.demo-banner-dismiss {
+  padding: 0.24rem 0.68rem;
+  border-radius: 999px;
+  border: 1px solid rgba(63, 124, 255, 0.3);
+  background: white;
+  color: var(--navy);
+  font-size: 0.78rem;
+  font-weight: 600;
+}

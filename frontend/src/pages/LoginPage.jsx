@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import AuthFrame from "../components/AuthFrame/AuthFrame";
 import AuthInput from "../components/AuthInput/AuthInput";
@@ -9,15 +9,17 @@ import { apiRequest } from "../lib/api";
 export default function LoginPage() {
   const location = useLocation();
   const navigate = useNavigate();
-  const { isAuthenticated, login } = useAuth();
+  const { isAuthenticated, login, loginDemo } = useAuth();
+  const isDemoRedirectingRef = useRef(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [message, setMessage] = useState("");
   const [messageType, setMessageType] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isStartingDemo, setIsStartingDemo] = useState(false);
 
   useEffect(() => {
-    if (isAuthenticated) {
+    if (isAuthenticated && !isDemoRedirectingRef.current) {
       navigate("/", { replace: true });
     }
   }, [isAuthenticated, navigate]);
@@ -58,6 +60,18 @@ export default function LoginPage() {
     }
   }
 
+  async function handleTryDemo() {
+    isDemoRedirectingRef.current = true;
+    setIsStartingDemo(true);
+    setMessage("");
+    try {
+      await loginDemo();
+      navigate("/dashboard", { replace: true });
+    } finally {
+      setIsStartingDemo(false);
+    }
+  }
+
   const form = (
     <form className="auth-form" onSubmit={handleSubmit}>
       <AuthInput
@@ -74,7 +88,7 @@ export default function LoginPage() {
         onChange={(event) => setPassword(event.target.value)}
         placeholder="Enter your password"
       />
-      <button type="submit" className="nav-button primary full" disabled={isSubmitting}>
+      <button type="submit" className="nav-button primary full" disabled={isSubmitting || isStartingDemo}>
         {isSubmitting ? (
           <>
             <LoadingSpinner inline size={16} label="" />
@@ -84,7 +98,22 @@ export default function LoginPage() {
           "Sign in"
         )}
       </button>
-      <Link className="nav-button secondary full" to="/result?demo=sample">
+      <button
+        type="button"
+        className="nav-button secondary full"
+        onClick={handleTryDemo}
+        disabled={isSubmitting || isStartingDemo}
+      >
+        {isStartingDemo ? (
+          <>
+            <LoadingSpinner inline size={16} label="" />
+            Preparing Demo Workspace...
+          </>
+        ) : (
+          "Try Instant Demo (No Sign-Up)"
+        )}
+      </button>
+      <Link className="nav-button ghost full" to="/result?demo=sample">
         Explore Interactive Sample Report
       </Link>
       {message ? <p className={`form-message ${messageType}`}>{message}</p> : null}

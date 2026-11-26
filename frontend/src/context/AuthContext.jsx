@@ -1,7 +1,9 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { AUTH_CHANGED_EVENT, clearToken, getToken, saveToken } from "../lib/auth";
-import { apiRequest } from "../lib/api";
+import { API_BASE_URL, apiRequest } from "../lib/api";
+import { activateBrowserDemo, isBrowserDemoActive, isBrowserDemoToken } from "../lib/demoStore";
 
+const DEMO_REQUEST_TIMEOUT_MS = 3500;
 const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
@@ -18,6 +20,40 @@ export function AuthProvider({ children }) {
     clearToken();
     setToken(null);
     setCurrentUser(null);
+  }, []);
+
+  const loginDemo = useCallback(async () => {
+    const controller = new AbortController();
+    const timeoutId = window.setTimeout(() => controller.abort(), DEMO_REQUEST_TIMEOUT_MS);
+
+    try {
+      const response = await fetch(`${API_BASE_URL}/auth/demo`, {
+        method: "POST",
+        signal: controller.signal,
+      });
+      if (response.ok) {
+        const payload = await response.json();
+        const data = payload && typeof payload === "object" && "data" in payload ? payload.data : payload;
+        if (data?.access_token) {
+          saveToken(data.access_token);
+          setToken(data.access_token);
+          if (data.user) {
+            setCurrentUser(data.user);
+          }
+          return { mode: "backend", user: data.user || null };
+        }
+      }
+    } catch {
+      // Fall back transparently to isolated browser sandbox when backend is offline or unreachable
+    } finally {
+      window.clearTimeout(timeoutId);
+    }
+
+    const sandbox = activateBrowserDemo();
+    saveToken(sandbox.access_token);
+    setToken(sandbox.access_token);
+    setCurrentUser(sandbox.user);
+    return { mode: "browser-sandbox", user: sandbox.user };
   }, []);
 
   useEffect(() => {
@@ -63,17 +99,21 @@ export function AuthProvider({ children }) {
     refreshCurrentUser();
   }, [refreshCurrentUser, token]);
 
+  const isBrowserDemo = Boolean(token && isBrowserDemoToken(token) && isBrowserDemoActive());
+
   const value = useMemo(
     () => ({
       token,
       isAuthenticated: Boolean(token),
+      isBrowserDemo,
       currentUser,
       isLoadingUser,
       login,
+      loginDemo,
       logout,
       refreshCurrentUser,
     }),
-    [currentUser, isLoadingUser, login, logout, refreshCurrentUser, token],
+    [currentUser, isBrowserDemo, isLoadingUser, login, loginDemo, logout, refreshCurrentUser, token],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
