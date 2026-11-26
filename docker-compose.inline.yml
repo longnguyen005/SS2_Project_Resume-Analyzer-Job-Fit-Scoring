@@ -1,0 +1,74 @@
+# Lightweight 3-container setup (`db` + `backend` + `frontend`) using PIPELINE_MODE=inline.
+# Runs the complete CV upload -> text/OCR extraction -> validation -> scoring -> PostgreSQL persistence
+# pipeline in-process without requiring n8n or the 3 external worker containers.
+#
+# Usage:
+#   docker compose -f docker-compose.inline.yml up --build
+
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: resume-analyzer-inline-db
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-resume_analyzer}
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_inline_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-resume_analyzer}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build:
+      context: ./backend
+    container_name: resume-analyzer-inline-backend
+    environment:
+      APP_NAME: ${APP_NAME:-Resume Analyzer API}
+      API_V1_PREFIX: ${API_V1_PREFIX:-/api/v1}
+      PIPELINE_MODE: inline
+      AI_ALLOW_DETERMINISTIC_FALLBACK: ${AI_ALLOW_DETERMINISTIC_FALLBACK:-true}
+      BACKEND_PUBLIC_URL: ${BACKEND_PUBLIC_URL:-http://localhost:8000}
+      FRONTEND_PUBLIC_URL: ${FRONTEND_PUBLIC_URL:-http://localhost:5173}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173}
+      DATABASE_URL: ${DATABASE_URL:-postgresql+asyncpg://postgres:postgres@db:5432/resume_analyzer}
+      DATABASE_URL_SYNC: ${DATABASE_URL_SYNC:-postgresql+psycopg://postgres:postgres@db:5432/resume_analyzer}
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-change-me-in-production}
+      SESSION_SECRET_KEY: ${SESSION_SECRET_KEY:-change-me-session-secret}
+      UPLOAD_DIR: /app/uploads
+      MAX_FILE_SIZE_MB: ${MAX_FILE_SIZE_MB:-10}
+      OCR_FALLBACK_ENABLED: ${OCR_FALLBACK_ENABLED:-true}
+      OCR_LANGUAGES: ${OCR_LANGUAGES:-eng+vie}
+      AI_PROVIDER_LABEL: ${AI_PROVIDER_LABEL:-gemini}
+      AI_BASE_URL: ${AI_BASE_URL:-https://generativelanguage.googleapis.com/v1beta/openai}
+      AI_API_KEY: ${AI_API_KEY:-}
+      AI_MODEL: ${AI_MODEL:-gemini-2.5-flash}
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "8000:8000"
+    volumes:
+      - backend_inline_uploads:/app/uploads
+    command: >
+      sh -c "alembic upgrade head &&
+      uvicorn app.main:app --host 0.0.0.0 --port 8000"
+
+  frontend:
+    build:
+      context: ./frontend
+    container_name: resume-analyzer-inline-frontend
+    environment:
+      VITE_API_BASE_URL: ${VITE_API_BASE_URL:-http://localhost:8000/api/v1}
+    depends_on:
+      - backend
+    ports:
+      - "5173:5173"
+
+volumes:
+  postgres_inline_data:
+  backend_inline_uploads:
