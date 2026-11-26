@@ -10,8 +10,29 @@ permissions:
 
 jobs:
   backend:
-    name: Backend (FastAPI & Python Tests)
+    name: Backend (FastAPI, Alembic & PostgreSQL 16 Tests)
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: resume_analyzer
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U postgres -d resume_analyzer"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+    env:
+      DATABASE_URL: postgresql+asyncpg://postgres:postgres@localhost:5432/resume_analyzer
+      DATABASE_URL_SYNC: postgresql+psycopg://postgres:postgres@localhost:5432/resume_analyzer
+      JWT_SECRET_KEY: ci-jwt-secret-key-for-automated-tests
+      SESSION_SECRET_KEY: ci-session-secret-key-for-automated-tests
+      N8N_INTERNAL_SHARED_SECRET: ci-internal-shared-secret
+      N8N_WEBHOOK_URL: ""
     defaults:
       run:
         working-directory: backend
@@ -29,7 +50,10 @@ jobs:
       - name: Install Python dependencies
         run: pip install -r requirements.txt
 
-      - name: Run backend unit & security test suite
+      - name: Apply Alembic migrations against PostgreSQL 16
+        run: alembic upgrade head
+
+      - name: Run backend unit, security & PostgreSQL integration test suites
         run: python -m unittest discover -s tests -p "test_*.py" -v
 
   frontend:

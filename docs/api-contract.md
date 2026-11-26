@@ -126,13 +126,56 @@ Get current authenticated user. Requires `Authorization: Bearer <token>`.
 
 ---
 
+### PATCH `/auth/me`
+
+Update current authenticated user's `full_name` or password. Requires `Authorization: Bearer <token>`.
+
+**Request** (`application/json`):
+```json
+{
+  "full_name": "Updated Name",
+  "current_password": "oldPassword123",
+  "new_password": "newPassword456"
+}
+```
+
+**Response** (`200`): Updated `UserRead` in `data`.  
+**Errors**: `400` if `current_password` is missing/invalid when changing password or `full_name` is shorter than 2 characters.
+
+---
+
+### POST `/auth/demo`
+
+Provision an isolated ephemeral demo user (`demo-<id>@demo.resumeai.app`, auto-purged after 24 hours) pre-seeded with 2 Job Descriptions and 3 progressive CV analyses (`v1: 71 -> v2: 89`, `Backend: 85`). Rate-limited per IP.
+
+**Response** (`200`):
+```json
+{
+  "success": true,
+  "message": "Instant demo workspace ready.",
+  "data": {
+    "access_token": "eyJ...",
+    "token_type": "bearer",
+    "user": {
+      "id": "uuid",
+      "email": "demo-a1b2c3d4e5@demo.resumeai.app",
+      "full_name": "Alex Rivera (Demo)",
+      "is_active": true,
+      "created_at": "2026-01-01T00:00:00Z"
+    }
+  }
+}
+```
+
+---
+
 ### GET `/auth/oauth/{provider}/login`
 
 Initiate OAuth login flow for `google` or `github`. Redirects to provider.
 
 ### GET `/auth/oauth/{provider}/callback`
 
-OAuth callback. Redirects to `{FRONTEND_URL}/oauth/callback?access_token=...` or `?error=...`.
+OAuth callback. Redirects to `{FRONTEND_URL}/oauth/callback#access_token=...` or `#error=...`.
 
 ---
 
@@ -294,7 +337,16 @@ List all CVs owned by the current user with analysis summary (sorted by `created
       "created_at": "2026-01-01T00:00:00Z",
       "updated_at": "2026-01-01T00:00:00Z",
       "analysis_summary": {
-        "overall_score": 82,
+        "job_description_id": "uuid | null",
+    "job_description_title": "Senior Fullstack Engineer | null",
+    "jd_match_rate": 85,
+    "matched_keywords": ["Python", "FastAPI", "React", "PostgreSQL"],
+    "missing_keywords": ["Kubernetes"],
+    "extracted_text_preview": "Plain text preview extracted from resume...",
+    "ats_checks": [
+      { "label": "Contact Information", "status": "pass", "detail": "Email and direct phone or profile link detected cleanly." }
+    ],
+    "overall_score": 82,
         "grade": "Very Good",
         "analyzed_at": "2026-01-01T00:00:00Z",
         "analysis_provider": "gemini"
@@ -350,6 +402,15 @@ Get full analysis result for a completed CV.
     "filename": "resume.pdf",
     "analyzed_at": "2026-01-01T00:00:00Z",
     "analysis_provider": "gemini",
+    "job_description_id": "uuid | null",
+    "job_description_title": "Senior Fullstack Engineer | null",
+    "jd_match_rate": 85,
+    "matched_keywords": ["Python", "FastAPI", "React", "PostgreSQL"],
+    "missing_keywords": ["Kubernetes"],
+    "extracted_text_preview": "Plain text preview extracted from resume...",
+    "ats_checks": [
+      { "label": "Contact Information", "status": "pass", "detail": "Email and direct phone or profile link detected cleanly." }
+    ],
     "overall_score": 82,
     "grade": "Very Good",
     "summary": "The resume shows...",
@@ -383,6 +444,40 @@ Get full analysis result for a completed CV.
 ```
 
 **Errors**: `404` if not found, `409` if analysis is still pending/processing or has already failed.
+
+---
+
+### POST `/cv/{cv_id}/reanalyze`
+
+Re-run analysis on an existing CV upload (optionally linking a new `job_description_id` or clearing the linked JD) while reusing cached `extracted_text` when available.
+
+**Request** (`application/json`, optional):
+```json
+{
+  "job_description_id": "uuid | null",
+  "clear_job_description": false
+}
+```
+
+**Response** (`202`): Reset `CvUploadRead` (`status: "pending"`).  
+**Errors**: `404` CV or JD not found, `409` if CV is currently `processing` within claim TTL.
+
+---
+
+### DELETE `/cv/{cv_id}`
+
+Delete a CV upload, cascade-delete its analysis records, and safely unlink local upload files confined inside `settings.upload_dir`.
+
+**Response** (`200`):
+```json
+{
+  "success": true,
+  "message": "CV deleted successfully.",
+  "data": { "id": "uuid" }
+}
+```
+
+**Errors**: `404` not found, `409` if CV is actively `processing`.
 
 ---
 

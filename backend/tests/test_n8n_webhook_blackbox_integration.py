@@ -22,6 +22,9 @@ class N8NWebhookBlackboxIntegrationTests(IsolatedAsyncioTestCase):
         self.cv_upload_id = None
         self._temp_dirs: list[str] = []
 
+        if not settings.n8n_webhook_url.strip():
+            self.skipTest("External n8n webhook URL is not configured in this environment.")
+
         await engine.dispose()
 
         try:
