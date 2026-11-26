@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, createSearchParams, useNavigate, useSearchParams } from "react-router-dom";
+import { CheckCircle2, AlertTriangle, ChevronDown, ChevronUp, Printer, RefreshCw } from "lucide-react";
 import LoadingSpinner from "../components/LoadingSpinner";
 import ScoreBreakdownCard from "../components/ScoreBreakdownCard/ScoreBreakdownCard";
 import SuggestionCard from "../components/SuggestionCard/SuggestionCard";
@@ -24,6 +25,12 @@ export default function ResultPageConnected() {
   const [message, setMessage] = useState("");
   const [isLoading, setIsLoading] = useState(true);
   const [sampleRoleId, setSampleRoleId] = useState(sampleReports[0].id);
+
+  const [jobDescriptions, setJobDescriptions] = useState([]);
+  const [selectedRescoreJdId, setSelectedRescoreJdId] = useState("");
+  const [isRescoring, setIsRescoring] = useState(false);
+  const [rescoreError, setRescoreError] = useState("");
+  const [isAtsOpen, setIsAtsOpen] = useState(false);
 
   const cvId = searchParams.get("cvId");
   const isSampleMode = searchParams.get("demo") === "sample";
@@ -53,6 +60,25 @@ export default function ResultPageConnected() {
     loadResult();
   }, [cvId, isSampleMode, activeSample]);
 
+  useEffect(() => {
+    if (!isAuthenticated || isSampleMode || !cvId) {
+      return;
+    }
+    let cancelled = false;
+    apiRequest("/jd")
+      .then((items) => {
+        if (!cancelled && Array.isArray(items)) {
+          setJobDescriptions(items);
+        }
+      })
+      .catch(() => {
+        // Non-blocking for result report rendering
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [cvId, isAuthenticated, isSampleMode]);
+
   async function loadResult() {
     if (!cvId) {
       return;
@@ -62,7 +88,9 @@ export default function ResultPageConnected() {
 
     try {
       const data = await apiRequest(`/cv/${cvId}/result`);
-      setResult(normalizeResultData(data));
+      const normalized = normalizeResultData(data);
+      setResult(normalized);
+      setSelectedRescoreJdId(normalized.job_description_id || "");
       setResultStatus(CV_STATUSES.COMPLETED);
     } catch (error) {
       if (error.status === 401) {
@@ -86,6 +114,40 @@ export default function ResultPageConnected() {
     } finally {
       setIsLoading(false);
     }
+  }
+
+  async function handleRescore() {
+    if (!cvId || isRescoring) {
+      return;
+    }
+    setIsRescoring(true);
+    setRescoreError("");
+    try {
+      await apiRequest(`/cv/${cvId}/reanalyze`, {
+        method: "POST",
+        body: JSON.stringify({
+          job_description_id: selectedRescoreJdId || null,
+          clear_job_description: !selectedRescoreJdId,
+        }),
+      });
+      navigate({
+        pathname: "/processing",
+        search: createSearchParams({ cvId }).toString(),
+      });
+    } catch (error) {
+      if (error.status === 401) {
+        logout();
+        navigate("/login", { replace: true });
+        return;
+      }
+      setRescoreError(error.message || "Unable to start re-scoring right now.");
+    } finally {
+      setIsRescoring(false);
+    }
+  }
+
+  function handleExportPdf() {
+    window.print();
   }
 
   const processingSearch = useMemo(() => {
@@ -133,7 +195,7 @@ export default function ResultPageConnected() {
       <main className="section-spacer">
         <div className="shell report-shell">
           {isSampleMode ? (
-            <section className="sample-showcase-banner" aria-label="Interactive Sample Showcase">
+            <section className="sample-showcase-banner print-hide" aria-label="Interactive Sample Showcase">
               <div className="sample-showcase-header">
                 <div>
                   <span className="section-badge">Interactive Sample Showcase</span>
@@ -189,31 +251,134 @@ export default function ResultPageConnected() {
 
           {!message && result ? (
             <>
-              <div className="report-heading">
-                <h1>Resume Analysis Report</h1>
-                <p>
-                  {result.filename} - {formatCvDateTime(result.analyzed_at)}
-                </p>
-                {result.analysis_provider ? (
-                  <p>Analysis source: {formatAnalysisProviderLabel(result.analysis_provider)}</p>
-                ) : null}
+              <div className="report-heading-bar">
+                <div className="report-heading">
+                  <h1>Resume Analysis Report</h1>
+                  <p>
+                    {result.filename} · {formatCvDateTime(result.analyzed_at)}
+                  </p>
+                  {result.analysis_provider ? (
+                    <p>Analysis source: {formatAnalysisProviderLabel(result.analysis_provider)}</p>
+                  ) : null}
+                </div>
+                <div className="report-header-actions print-hide">
+                  <button type="button" className="nav-button secondary" onClick={handleExportPdf}>
+                    <Printer size={16} strokeWidth={2.1} />
+                    Export PDF
+                  </button>
+                </div>
               </div>
 
               <section className="overview-panel">
                 <div>
-                  <p className="section-eyebrow">Overall Resume Score</p>
+                  <div className="overview-badges">
+                    <p className="section-eyebrow">Overall Resume Score</p>
+                    {result.jd_match_rate !== null ? (
+                      <span className="jd-match-badge">{result.jd_match_rate}% JD Match</span>
+                    ) : null}
+                  </div>
                   <div className="hero-score">
                     <strong>{result.overall_score}</strong>
                     <span>/100</span>
                   </div>
                   <span className="grade-pill">{result.grade}</span>
-                  <p>{result.summary}</p>
+                  <p style={{ marginTop: "0.65rem" }}>{result.summary}</p>
                 </div>
                 <div className="ring-visual">
                   <div className="ring-circle" style={ringStyle}>
                     <div className="ring-inner" />
                   </div>
                 </div>
+              </section>
+
+              <section className="report-section keyword-matrix-card">
+                <div className="keyword-matrix-header">
+                  <div>
+                    <span className="section-eyebrow">ATS Alignment</span>
+                    <h2>Keyword Gap Matrix</h2>
+                    <p>
+                      {result.job_description_title
+                        ? `Target Role: ${result.job_description_title}`
+                        : "General ATS Skill Detection (link a Job Description below to see missing target keywords)"}
+                    </p>
+                  </div>
+                  <div className="keyword-rate-box">
+                    <small>JD Keyword Match</small>
+                    <strong>{result.jd_match_rate !== null ? `${result.jd_match_rate}%` : "General"}</strong>
+                  </div>
+                </div>
+
+                <div className="keyword-columns">
+                  <div className="keyword-column matched">
+                    <h3>Matched Keywords ({result.matched_keywords.length})</h3>
+                    {result.matched_keywords.length > 0 ? (
+                      <div className="keyword-pill-wrap">
+                        {result.matched_keywords.map((kw) => (
+                          <span key={kw} className="keyword-pill matched">
+                            {kw}
+                          </span>
+                        ))}
+                      </div>
+                    ) : (
+                      <p className="keyword-empty">No canonical stack keywords detected yet.</p>
+                    )}
+                  </div>
+
+                  <div className="keyword-column missing">
+                    <h3>Missing Target Keywords ({result.missing_keywords.length})</h3>
+                    {result.missing_keywords.length > 0 ? (
+                      <div className="keyword-pill-wrap">
+                        {result.missing_keywords.map((kw) => (
+                          <span key={kw} className="keyword-pill missing">
+                            {kw}
+                          </span>
+                        ))}
+                      </div>
+                    ) : (
+                      <p className="keyword-empty">
+                        {result.job_description_title
+                          ? "All tracked target keywords are present in your resume."
+                          : "Select a target Job Description below to uncover missing role keywords."}
+                      </p>
+                    )}
+                  </div>
+                </div>
+
+                {isAuthenticated && !isSampleMode && cvId ? (
+                  <div className="rescore-bar print-hide">
+                    <div className="rescore-field">
+                      <label htmlFor="rescore-jd-select">Target JD for re-scoring</label>
+                      <select
+                        id="rescore-jd-select"
+                        aria-label="Target JD for re-scoring"
+                        value={selectedRescoreJdId}
+                        onChange={(event) => setSelectedRescoreJdId(event.target.value)}
+                      >
+                        <option value="">General ATS Evaluation (No JD)</option>
+                        {jobDescriptions.map((jd) => (
+                          <option key={jd.id} value={jd.id}>
+                            {jd.title}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="rescore-actions">
+                      <button
+                        type="button"
+                        className="nav-button primary"
+                        onClick={handleRescore}
+                        disabled={isRescoring}
+                      >
+                        <RefreshCw size={15} strokeWidth={2.2} />
+                        {isRescoring ? "Re-scoring..." : "Re-score Resume"}
+                      </button>
+                      <Link className="nav-button secondary" to="/job-descriptions">
+                        Manage JDs
+                      </Link>
+                    </div>
+                    {rescoreError ? <p className="page-feedback error">{rescoreError}</p> : null}
+                  </div>
+                ) : null}
               </section>
 
               <section className="report-section">
@@ -292,7 +457,60 @@ export default function ResultPageConnected() {
                 </div>
               </section>
 
-              <section className="cta-banner compact-banner">
+              {(result.ats_checks.length > 0 || result.extracted_text_preview) ? (
+                <section className="report-section ats-inspector-card">
+                  <button
+                    type="button"
+                    className="ats-inspector-toggle"
+                    aria-expanded={isAtsOpen}
+                    onClick={() => setIsAtsOpen((open) => !open)}
+                  >
+                    <div>
+                      <span className="section-eyebrow">Parser Diagnostics</span>
+                      <h2>What the ATS Sees</h2>
+                      <p>Inspect structural readability checks and raw plain text extracted from your file</p>
+                    </div>
+                    <span className="nav-button secondary small print-hide">
+                      {isAtsOpen ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+                      {isAtsOpen ? "Hide Inspector" : "Open Inspector"}
+                    </span>
+                  </button>
+
+                  {isAtsOpen ? (
+                    <div className="ats-inspector-body">
+                      {result.ats_checks.length > 0 ? (
+                        <div className="ats-checks-grid">
+                          {result.ats_checks.map((check) => (
+                            <article key={check.label} className={`ats-check-item ${check.status}`}>
+                              <div className="ats-check-head">
+                                {check.status === "pass" ? (
+                                  <CheckCircle2 size={17} strokeWidth={2.2} />
+                                ) : (
+                                  <AlertTriangle size={17} strokeWidth={2.2} />
+                                )}
+                                <strong>{check.label}</strong>
+                                <span className={`ats-status-tag ${check.status}`}>
+                                  {check.status === "pass" ? "Pass" : "Needs Attention"}
+                                </span>
+                              </div>
+                              <p>{check.detail}</p>
+                            </article>
+                          ))}
+                        </div>
+                      ) : null}
+
+                      {result.extracted_text_preview ? (
+                        <div className="ats-raw-wrap">
+                          <strong>Extracted Plain Text Preview</strong>
+                          <pre className="ats-raw-preview">{result.extracted_text_preview}</pre>
+                        </div>
+                      ) : null}
+                    </div>
+                  ) : null}
+                </section>
+              ) : null}
+
+              <section className="cta-banner compact-banner print-hide">
                 <h2>Ready to optimize your resume?</h2>
                 <p>Apply these suggestions and upload another version to compare your progress.</p>
                 <div className="hero-actions center-actions">
@@ -301,7 +519,7 @@ export default function ResultPageConnected() {
                   </Link>
                   {isAuthenticated ? (
                     <Link className="nav-button outline large" to="/history">
-                      View History
+                      View History & Compare
                     </Link>
                   ) : null}
                 </div>

@@ -41,6 +41,18 @@ export const sampleReports = [
       filename: "Nguyen_Thanh_Long_Fullstack_CV.pdf",
       analyzed_at: "2026-11-26T09:00:00.000Z",
       analysis_provider: "gemini-2.5-flash (sample)",
+      job_description_title: "Fullstack Engineer — React, TypeScript, Node.js & PostgreSQL",
+      jd_match_rate: 89,
+      matched_keywords: ["React", "TypeScript", "Node.js", "PostgreSQL", "Docker", "REST API", "GitHub Actions", "Vitest"],
+      missing_keywords: ["Kubernetes"],
+      extracted_text_preview:
+        "Nguyen Thanh Long | thanhlongnguyen101105@gmail.com | github.com/longnguyen005\nSUMMARY\nFullstack Web Developer building React + TypeScript workspaces and Node.js / FastAPI backends.\nEXPERIENCE\n- Shipped multi-palette presentation & planning platforms with PostgreSQL/MongoDB and CI pipelines.\nSKILLS\nReact, TypeScript, Node.js, FastAPI, PostgreSQL, Docker, GitHub Actions, Vitest.",
+      ats_checks: [
+        { label: "Contact Information", status: "pass", detail: "Email and GitHub profile URL detected cleanly." },
+        { label: "Standard Section Headings", status: "pass", detail: "Recognized Summary, Experience, Skills, and Education." },
+        { label: "Quantified Impact", status: "pass", detail: "Multiple test suite and latency benchmarks detected." },
+        { label: "Parser Readability", status: "pass", detail: "Clean single-column text structure with zero OCR artifacts." },
+      ],
       overall_score: 88,
       grade: "Excellent",
       summary:
@@ -98,6 +110,18 @@ export const sampleReports = [
       filename: "Senior_Backend_Python_Engineer_CV.pdf",
       analyzed_at: "2026-11-26T09:05:00.000Z",
       analysis_provider: "gemini-2.5-flash (sample)",
+      job_description_title: "Backend Systems Engineer — Python, FastAPI, Async SQLAlchemy & Workers",
+      jd_match_rate: 92,
+      matched_keywords: ["Python", "FastAPI", "PostgreSQL", "SQLAlchemy", "Docker", "Redis", "CI/CD", "Pytest"],
+      missing_keywords: ["Kafka"],
+      extracted_text_preview:
+        "Senior Backend Engineer | backend@example.com | github.com/backend-eng\nEXPERIENCE\n- Designed async FastAPI + SQLAlchemy 2.0 services with SELECT FOR UPDATE locking across 150,000+ daily jobs.\nSKILLS\nPython, FastAPI, PostgreSQL, SQLAlchemy, Redis, Docker, CI/CD, Pytest.",
+      ats_checks: [
+        { label: "Contact Information", status: "pass", detail: "Email and profile link detected cleanly." },
+        { label: "Standard Section Headings", status: "pass", detail: "Standard ATS section hierarchy detected." },
+        { label: "Quantified Impact", status: "pass", detail: "Throughput and reliability metrics detected." },
+        { label: "Parser Readability", status: "pass", detail: "Clean machine-readable PDF text." },
+      ],
       overall_score: 91,
       grade: "Excellent",
       summary:
@@ -155,6 +179,18 @@ export const sampleReports = [
       filename: "Frontend_Graduate_Resume_Draft.pdf",
       analyzed_at: "2026-11-26T09:10:00.000Z",
       analysis_provider: "gemini-2.5-flash (sample)",
+      job_description_title: "Frontend Developer — React, TypeScript, Testing & Accessibility",
+      jd_match_rate: 43,
+      matched_keywords: ["React", "JavaScript", "CSS"],
+      missing_keywords: ["TypeScript", "Vitest", "Playwright", "Unit Testing"],
+      extracted_text_preview:
+        "Frontend Graduate | grad@example.com\nPROJECTS\n- Responsible for building UI pages in React and CSS for university portal.\nSKILLS\nReact, JavaScript, HTML, CSS.",
+      ats_checks: [
+        { label: "Contact Information", status: "warn", detail: "Email found, but phone or GitHub/LinkedIn link is missing." },
+        { label: "Standard Section Headings", status: "warn", detail: "Add an explicit Experience section alongside Projects." },
+        { label: "Quantified Impact", status: "warn", detail: "Fewer than 2 quantified metrics found in bullet points." },
+        { label: "Parser Readability", status: "pass", detail: "Selectable plain text extracted." },
+      ],
       overall_score: 68,
       grade: "Fair",
       summary:

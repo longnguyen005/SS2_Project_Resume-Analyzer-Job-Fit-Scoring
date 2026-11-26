@@ -1,17 +1,19 @@
 import { getCvStatusLabel, isCompletedCvStatus, normalizeCvStatus } from "./cvStatusModel";
 
 export function formatCvDate(value) {
-  return new Date(value).toLocaleDateString("vi-VN", {
+  if (!value) return "-";
+  return new Date(value).toLocaleDateString("en-US", {
+    month: "short",
     day: "2-digit",
-    month: "2-digit",
     year: "numeric",
   });
 }
 
 export function formatCvDateTime(value) {
-  return new Date(value).toLocaleString("vi-VN", {
+  if (!value) return "-";
+  return new Date(value).toLocaleString("en-US", {
+    month: "short",
     day: "2-digit",
-    month: "2-digit",
     year: "numeric",
     hour: "2-digit",
     minute: "2-digit",
@@ -32,14 +34,18 @@ export function formatFileSize(size) {
 
 export function buildHistoryRowViewModel(item) {
   const status = normalizeCvStatus(item.status);
+  const rawMatchRate = item.analysis_summary?.jd_match_rate;
   return {
     id: item.id,
     file: item.filename,
     size: formatFileSize(item.file_size_bytes),
     date: formatCvDate(item.created_at),
+    jobDescriptionTitle: item.job_description_title || null,
+    jdMatchRate: typeof rawMatchRate === "number" ? rawMatchRate : null,
     score: item.analysis_summary?.overall_score ?? "-",
     grade: item.analysis_summary?.grade ?? "Pending",
     status,
+    failureReason: item.failure_reason || null,
     statusLabel: getCvStatusLabel(status),
     canViewResult: isCompletedCvStatus(status),
   };
@@ -62,6 +68,13 @@ export function normalizeResultData(data) {
     filename: data.filename || "uploaded-resume.pdf",
     analyzed_at: data.analyzed_at,
     analysis_provider: data.analysis_provider || null,
+    job_description_id: data.job_description_id || null,
+    job_description_title: data.job_description_title || null,
+    jd_match_rate: typeof data.jd_match_rate === "number" ? data.jd_match_rate : null,
+    matched_keywords: Array.isArray(data.matched_keywords) ? data.matched_keywords : [],
+    missing_keywords: Array.isArray(data.missing_keywords) ? data.missing_keywords : [],
+    extracted_text_preview: data.extracted_text_preview || null,
+    ats_checks: Array.isArray(data.ats_checks) ? data.ats_checks : [],
     overall_score: Number(data.overall_score || 0),
     grade: data.grade || "Pending",
     summary: data.summary || "Result summary is not available yet.",
@@ -71,6 +84,56 @@ export function normalizeResultData(data) {
     strengths: Array.isArray(data.strengths) ? data.strengths : [],
     improvements: Array.isArray(data.improvements) ? data.improvements : [],
     suggestions: Array.isArray(data.suggestions) ? data.suggestions : [],
+  };
+}
+
+export function buildVersionComparisonModel(baselineRaw, revisedRaw) {
+  const baseline = normalizeResultData(baselineRaw);
+  const revised = normalizeResultData(revisedRaw);
+  const scoreDelta = revised.overall_score - baseline.overall_score;
+  const formattedScoreDelta = `${scoreDelta >= 0 ? "+" : ""}${scoreDelta} pts`;
+
+  const hasBaselineMatch = typeof baseline.jd_match_rate === "number" && Number.isFinite(baseline.jd_match_rate);
+  const hasRevisedMatch = typeof revised.jd_match_rate === "number" && Number.isFinite(revised.jd_match_rate);
+  const baselineMatchText = hasBaselineMatch ? `${baseline.jd_match_rate}%` : "N/A";
+  const revisedMatchText = hasRevisedMatch ? `${revised.jd_match_rate}%` : "N/A";
+
+  let matchDeltaText = "N/A";
+  if (hasBaselineMatch && hasRevisedMatch) {
+    const matchDelta = revised.jd_match_rate - baseline.jd_match_rate;
+    matchDeltaText = `${matchDelta >= 0 ? "+" : ""}${matchDelta}%`;
+  }
+
+  const baselineCategoryMap = new Map(
+    baseline.breakdown.map((item) => [item.title, Number(item.score || 0)]),
+  );
+  const categoryDeltas = revised.breakdown.map((item) => {
+    const prevScore = baselineCategoryMap.has(item.title) ? baselineCategoryMap.get(item.title) : null;
+    const nextScore = Number(item.score || 0);
+    const delta = prevScore !== null ? nextScore - prevScore : null;
+    return {
+      title: item.title,
+      baselineScore: prevScore,
+      revisedScore: nextScore,
+      delta,
+      deltaLabel: delta === null ? "N/A" : `${delta >= 0 ? "+" : ""}${delta}`,
+    };
+  });
+
+  const baselineKeywordsLower = new Set(baseline.matched_keywords.map((kw) => kw.toLowerCase()));
+  const keywordsGained = revised.matched_keywords.filter((kw) => !baselineKeywordsLower.has(kw.toLowerCase()));
+
+  return {
+    baseline,
+    revised,
+    scoreDelta,
+    formattedScoreDelta,
+    baselineMatchText,
+    revisedMatchText,
+    matchDeltaText,
+    categoryDeltas,
+    keywordsGained,
+    remainingMissingKeywords: revised.missing_keywords,
   };
 }
 
