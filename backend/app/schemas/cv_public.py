@@ -12,16 +12,13 @@ class CvUploadRead(BaseModel):
     id: UUID
     job_description_id: UUID | None
     filename: str
-    stored_filename: str
-    storage_path: str
-    storage_key: str | None
-    storage_url: str | None
+    storage_url: str | None = None
     file_type: str
     file_size_bytes: int
-    language: str | None
+    language: str | None = None
     status: str
-    failure_reason: str | None
-    failed_stage: str | None
+    failure_reason: str | None = None
+    failed_stage: str | None = None
     created_at: datetime
     updated_at: datetime
 

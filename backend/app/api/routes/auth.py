@@ -92,15 +92,20 @@ async def oauth_callback(
 
     return RedirectResponse(
         _build_frontend_redirect(
+            use_fragment=True,
             access_token=access_token,
             provider=provider,
         )
     )
 
 
-def _build_frontend_redirect(**params: str) -> str:
-    query = urlencode({key: value for key, value in params.items() if value})
-    return f"{settings.frontend_public_url}/oauth/callback?{query}" if query else f"{settings.frontend_public_url}/oauth/callback"
+def _build_frontend_redirect(*, use_fragment: bool = False, **params: str) -> str:
+    encoded = urlencode({key: value for key, value in params.items() if value})
+    base = f"{settings.frontend_public_url}/oauth/callback"
+    if not encoded:
+        return base
+    separator = "#" if use_fragment else "?"
+    return f"{base}{separator}{encoded}"
 
 
 async def _load_oauth_profile(provider: str, client, token: dict) -> dict[str, str]:

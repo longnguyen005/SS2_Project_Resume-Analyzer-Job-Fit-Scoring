@@ -25,6 +25,7 @@ from app.services.cv_queries import (
     list_user_cv_uploads,
 )
 from app.services.cv_state import create_cv_upload_record
+from app.services.inline_pipeline import run_inline_cv_pipeline
 from app.services.storage import StorageServiceError, save_upload
 from app.services.workflow_trigger import trigger_cv_analysis_workflow_by_id
 
@@ -40,7 +41,7 @@ async def upload_cv(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> APIResponse[CvUploadRead]:
-    if not settings.n8n_is_configured:
+    if not settings.processing_is_configured:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="n8n processing is enabled but not fully configured.",
@@ -76,7 +77,10 @@ async def upload_cv(
         job_description_id,
     )
 
-    background_tasks.add_task(_trigger_n8n_processing, cv_upload.id)
+    if settings.pipeline_mode == "inline":
+        background_tasks.add_task(_trigger_inline_processing, cv_upload.id)
+    else:
+        background_tasks.add_task(_trigger_n8n_processing, cv_upload.id)
 
     return APIResponse(
         message="CV uploaded successfully. Analysis has started in the background.",
@@ -150,3 +154,8 @@ async def get_cv_result(
 async def _trigger_n8n_processing(cv_upload_id: UUID) -> None:
     async with async_session_factory() as db:
         await trigger_cv_analysis_workflow_by_id(db, cv_upload_id)
+
+
+async def _trigger_inline_processing(cv_upload_id: UUID) -> None:
+    async with async_session_factory() as db:
+        await run_inline_cv_pipeline(db, cv_upload_id)

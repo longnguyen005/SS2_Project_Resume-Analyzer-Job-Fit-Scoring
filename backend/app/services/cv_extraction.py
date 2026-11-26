@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 from uuid import UUID
 
 from fastapi import HTTPException, status
@@ -42,7 +43,11 @@ async def extract_cv_text(db: AsyncSession, cv_upload_id: UUID) -> tuple[CvUploa
     await reset_cv_processing_state(db, cv_upload)
 
     try:
-        extracted_text = extract_text_from_resume(cv_upload.storage_path, cv_upload.file_type)
+        extracted_text = await asyncio.to_thread(
+            extract_text_from_resume,
+            cv_upload.storage_path,
+            cv_upload.file_type,
+        )
     except ResumeParseError as exc:
         await mark_cv_failed(db, cv_upload_id, str(exc), failed_stage=FAILED_STAGE_EXTRACT)
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)) from exc

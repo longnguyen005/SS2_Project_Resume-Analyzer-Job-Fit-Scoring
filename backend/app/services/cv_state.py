@@ -64,7 +64,7 @@ async def create_cv_upload_record(
 
 
 async def claim_cv_processing(db: AsyncSession, cv_upload_id: UUID) -> tuple[CvUpload | None, str | None]:
-    cv_upload = await load_cv_with_job_description(db, cv_upload_id)
+    cv_upload = await load_cv_with_job_description(db, cv_upload_id, for_update=True)
     if cv_upload is None:
         return None, None
 

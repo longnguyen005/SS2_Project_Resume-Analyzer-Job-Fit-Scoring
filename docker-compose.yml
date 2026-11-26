@@ -1,6 +1,7 @@
 x-runtime-env: &runtime-env
   APP_NAME: ${APP_NAME:-Resume Analyzer API}
   API_V1_PREFIX: ${API_V1_PREFIX:-/api/v1}
+  PIPELINE_MODE: ${PIPELINE_MODE:-n8n}
   BACKEND_PUBLIC_URL: ${BACKEND_PUBLIC_URL:-http://localhost:8000}
   FRONTEND_PUBLIC_URL: ${FRONTEND_PUBLIC_URL:-http://localhost:5173}
   DATABASE_URL: ${DATABASE_URL:-postgresql+asyncpg://postgres:postgres@db:5432/resume_analyzer}
@@ -38,6 +39,7 @@ x-ai-env: &ai-env
   AI_FALLBACK_API_KEY: ${AI_FALLBACK_API_KEY:-}
   AI_FALLBACK_MODEL: ${AI_FALLBACK_MODEL:-gemini-2.5-flash-lite}
   AI_REQUEST_TIMEOUT_SECONDS: ${AI_REQUEST_TIMEOUT_SECONDS:-45}
+  AI_ALLOW_DETERMINISTIC_FALLBACK: ${AI_ALLOW_DETERMINISTIC_FALLBACK:-false}
 
 x-internal-workflow-env: &internal-workflow-env
   N8N_INTERNAL_SHARED_SECRET: ${N8N_INTERNAL_SHARED_SECRET:-change-me-internal-secret}

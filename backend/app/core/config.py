@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -37,6 +38,8 @@ class Settings(BaseSettings):
     r2_bucket_region: str = "auto"
     r2_public_base_url: str = ""
     r2_key_prefix: str = "uploads"
+    pipeline_mode: Literal["n8n", "inline"] = "n8n"
+    ai_allow_deterministic_fallback: bool = False
     n8n_webhook_url: str = ""
     n8n_basic_auth_user: str = ""
     n8n_basic_auth_password: str = ""
@@ -90,6 +93,12 @@ class Settings(BaseSettings):
             self.n8n_webhook_url.strip()
             and self.n8n_internal_shared_secret.strip()
         )
+
+    @property
+    def processing_is_configured(self) -> bool:
+        if self.pipeline_mode == "inline":
+            return True
+        return self.n8n_is_configured
 
 
 @lru_cache

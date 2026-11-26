@@ -55,8 +55,13 @@ async def get_user_cv_upload(
     return result.scalar_one_or_none()
 
 
-async def load_cv_with_job_description(db: AsyncSession, cv_upload_id: UUID) -> CvUpload | None:
-    result = await db.execute(
+async def load_cv_with_job_description(
+    db: AsyncSession,
+    cv_upload_id: UUID,
+    *,
+    for_update: bool = False,
+) -> CvUpload | None:
+    query = (
         select(CvUpload)
         .options(
             selectinload(CvUpload.job_description),
@@ -65,6 +70,9 @@ async def load_cv_with_job_description(db: AsyncSession, cv_upload_id: UUID) -> 
         )
         .where(CvUpload.id == cv_upload_id)
     )
+    if for_update:
+        query = query.with_for_update()
+    result = await db.execute(query)
     return result.scalar_one_or_none()
 
 
